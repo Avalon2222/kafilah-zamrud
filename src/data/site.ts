@@ -24,7 +24,10 @@ export const site = {
   phoneLabel: "021-5550-0146",
   email: "salam@kafilahzamrud.example",
   /** Nomor izin contoh. Travel sungguhan wajib mencantumkan nomor izin PPIU dan PIHK dari Kementerian Agama. */
-  licence: { ppiu: "PPIU No. 00/2021 (contoh)", pihk: "PIHK No. 00/2022 (contoh)" },
+  licence: {
+    ppiu: { id: "PPIU No. 00/2021 (contoh)", en: "PPIU No. 00/2021 (sample)" } satisfies Text,
+    pihk: { id: "PIHK No. 00/2022 (contoh)", en: "PIHK No. 00/2022 (sample)" } satisfies Text,
+  },
   assistant: "Safa",
 } as const;
 

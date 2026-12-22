@@ -86,7 +86,7 @@ export function quickReply(raw: string, lang: Lang, today: string): Reply {
 
   if (has(text, "izin|legal|ppiu|pihk|kemenag|resmi|terdaftar|licen[cs]e|licensed|5 pasti|lima pasti|aman|terpercaya|trusted|safe")) {
     return {
-      text: `${id ? "Lima hal yang perlu dipastikan sebelum memilih travel umrah:" : "Five things to confirm before choosing an umrah operator:"}\n${pasti.map((item, index) => `${index + 1}. ${item.title[lang]}`).join("\n")}\n${id ? `Nomor izin di situs ini masih contoh (${site.licence.ppiu}), karena ${site.name} adalah proyek konsep.` : `The licence numbers on this site are samples (${site.licence.ppiu}), because ${site.name} is a concept project.`}`,
+      text: `${id ? "Lima hal yang perlu dipastikan sebelum memilih travel umrah:" : "Five things to confirm before choosing an umrah operator:"}\n${pasti.map((item, index) => `${index + 1}. ${item.title[lang]}`).join("\n")}\n${id ? `Nomor izin di situs ini masih contoh (${site.licence.ppiu.id}), karena ${site.name} adalah proyek konsep.` : `The licence numbers on this site are samples (${site.licence.ppiu.en}), because ${site.name} is a concept project.`}`,
       section: "legal",
     };
   }

@@ -97,8 +97,8 @@ test("isi halaman: tanya jawab, manasik, dan daftar persiapan lengkap", () => {
 test("situs konsep: ditandai sebagai demo, tanpa nomor WhatsApp, izin bertanda contoh", () => {
   assert.equal(site.official, false);
   assert.equal(site.whatsapp, "");
-  assert.match(site.licence.ppiu, /contoh/);
-  assert.match(site.licence.pihk, /contoh/);
+  assert.match(site.licence.ppiu.id, /contoh/);
+  assert.match(site.licence.pihk.id, /contoh/);
   assert.match(site.email, /\.example$/);
   assert.match(site.studio.url, /^https:\/\/adfa-stones\.vercel\.app\/\?ref=kafilah-zamrud$/);
 });

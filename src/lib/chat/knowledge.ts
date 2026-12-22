@@ -18,7 +18,7 @@ export function facts(today: string = todayJakarta()): string {
     .join("\n");
   return [
     `${site.name} (${site.legal}), penyelenggara umrah dan haji khusus sejak ${site.since}. Kantor: ${fullAddress}. ${site.hours.id}. Telepon ${site.phoneLabel}, email ${site.email}.`,
-    `Ini situs konsep buatan ${site.studio.name}; perusahaan, harga, jadwal, dan nomor izinnya data contoh (${site.licence.ppiu}, ${site.licence.pihk}).`,
+    `Ini situs konsep buatan ${site.studio.name}; perusahaan, harga, jadwal, dan nomor izinnya data contoh (${site.licence.ppiu.id}, ${site.licence.pihk.id}).`,
     `PAKET:\n${list}`,
     `HARGA PAKET SUDAH TERMASUK: ${findPackage("reguler")!.includes.map((item) => item.id.toLowerCase()).join("; ")}.`,
     `LAYANAN TAMBAHAN (per orang, di luar harga paket):\n${addonLines("id").join("\n")}`,

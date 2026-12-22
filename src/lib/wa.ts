@@ -24,7 +24,7 @@ export function registrationMessage(form: Registration, lang: Lang): string {
     ...(form.city?.trim() ? [`${id ? "Kota" : "City"}: ${form.city.trim()}`] : []),
     `${id ? "Paket" : "Package"}: ${result.pack.name[lang]} (${result.pack.days} ${id ? "hari" : "days"})`,
     ...(departure ? [`${id ? "Berangkat" : "Departure"}: ${longDate(departure.date, lang)}, ${airports[departure.from]} (${departure.id})`] : []),
-    `${id ? "Jemaah" : "Pilgrims"}: ${result.input.pilgrims} · ${id ? "kamar" : "room"} ${roomNames[result.input.room][lang]}`,
+    `${id ? "Jemaah" : "Pilgrims"}: ${result.input.pilgrims} · ${id ? `kamar ${roomNames[result.input.room].id}` : `${roomNames[result.input.room].en} room`}`,
     ...(extras ? [`${id ? "Tambahan" : "Extras"}: ${extras}`] : []),
     `${id ? "Perkiraan biaya" : "Estimated cost"}: ${rupiah(result.total, lang)} (${id ? "uang muka" : "deposit"} ${rupiah(result.deposit, lang)})`,
     ...(form.note?.trim() ? [`${id ? "Catatan" : "Note"}: ${form.note.trim()}`] : []),

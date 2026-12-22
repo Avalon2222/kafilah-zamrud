@@ -189,9 +189,9 @@ export function Register() {
               <div>
                 <dt>{id ? "Izin" : "Licences"}</dt>
                 <dd>
-                  {site.licence.ppiu}
+                  {site.licence.ppiu[lang]}
                   <br />
-                  {site.licence.pihk}
+                  {site.licence.pihk[lang]}
                 </dd>
               </div>
             </dl>

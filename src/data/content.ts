@@ -14,7 +14,7 @@ export const pasti: { title: Text; body: Text; proof: Text }[] = [
   {
     title: { id: "Pasti travelnya", en: "A licensed operator" },
     body: { id: "Penyelenggara umrah wajib punya izin PPIU, dan penyelenggara haji khusus wajib punya izin PIHK.", en: "An umrah operator must hold a PPIU licence, and a special-hajj operator a PIHK licence." },
-    proof: { id: `${site.licence.ppiu} · ${site.licence.pihk}`, en: `${site.licence.ppiu} · ${site.licence.pihk}` },
+    proof: { id: `${site.licence.ppiu.id} · ${site.licence.pihk.id}`, en: `${site.licence.ppiu.en} · ${site.licence.pihk.en}` },
   },
   {
     title: { id: "Pasti jadwalnya", en: "A confirmed schedule" },

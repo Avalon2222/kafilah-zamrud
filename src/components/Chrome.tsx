@@ -159,7 +159,7 @@ export function Footer() {
               : "An umrah and special-hajj operator. One team stays with you from registration until you are back home."}
           </p>
           <p className="foot-licence">
-            {site.licence.ppiu} · {site.licence.pihk}
+            {site.licence.ppiu[lang]} · {site.licence.pihk[lang]}
           </p>
         </div>
         <div>
