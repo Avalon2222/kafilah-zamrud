@@ -6,7 +6,7 @@ import { readCode } from "../track.ts";
 import type { Lang } from "../types.ts";
 import { asksPlan, budgetLines, costCard, departureLines, has, isReady, priceList, readAddons, readBrief, readFrom, trackCard } from "./plan.ts";
 import type { Brief, Card } from "./plan.ts";
-import { conceptReply, quickReply, rulingReply } from "./quick.ts";
+import { conceptReply, personalNote, quickReply, rulingReply } from "./quick.ts";
 import type { Reply } from "./quick.ts";
 
 export type Turn = { role: "user" | "assistant"; text: string };
@@ -92,15 +92,18 @@ export function engineAnswer(turns: Turn[], lang: Lang, today: string = todayJak
     const ramadan = fresh.pack === "ramadhan-awal" && !has(text, "awal|early|puasa pertama");
     const filter = ramadan ? { kind: "ramadhan" as const, month: fresh.month, from } : { pack: fresh.pack, month: fresh.month, from };
     const lines = departureLines(lang, today, filter);
+    // Pesan jadwal yang juga menyebut mahram, anak, atau kesehatan dijawab keduanya.
+    const note = personalNote(text, lang);
+    const lead = note ? `${note}\n` : "";
     const scope = `${ramadan ? (id ? " Umrah Ramadhan" : " for Ramadan umrah") : fresh.pack ? ` ${findPackage(fresh.pack)!.name[lang]}` : ""}${fresh.month ? ` ${id ? "bulan" : "in"} ${monthName(fresh.month, lang)}` : ""}${from ? ` ${id ? "dari" : "from"} ${airports[from]}` : ""}`;
     if (!lines.length) {
       const others = departureLines(lang, today, ramadan ? { kind: "ramadhan" } : { pack: fresh.pack }, 3);
       return {
         section: "jadwal",
-        text: `${id ? `Belum ada keberangkatan${scope}.` : `There is no departure${scope} yet.`}${others.length ? `\n${id ? "Jadwal terdekat:" : "The nearest dates:"}\n${others.join("\n")}` : ""}`,
+        text: `${lead}${id ? `Belum ada keberangkatan${scope}.` : `There is no departure${scope} yet.`}${others.length ? `\n${id ? "Jadwal terdekat:" : "The nearest dates:"}\n${others.join("\n")}` : ""}`,
       };
     }
-    return { section: "jadwal", text: `${id ? `Keberangkatan${scope}:` : `Departures${scope}:`}\n${lines.join("\n")}` };
+    return { section: "jadwal", text: `${lead}${id ? `Keberangkatan${scope}:` : `Departures${scope}:`}\n${lines.join("\n")}` };
   }
 
   if (asksCost(text)) {

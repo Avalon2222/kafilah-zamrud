@@ -70,8 +70,29 @@ const packSummary = (id: string, lang: Lang): string => {
 };
 
 const chairWords = "lansia|lanjut usia|orang ?tua|sepuh|kursi roda|wheelchair|elderly|difabel|disabilitas|disabilit\\w*|[6-9]\\d (tahun|thn|th)|[6-9]\\d years? old";
+const illWords = "sakit|penyakit|hamil|kehamilan|pregnan\\w*|jantung|diabetes|asma|stroke|illness|sick|heart (condition|disease)";
 /** Pertanyaan seputar kesehatan jemaah: lansia, kursi roda, hamil, atau penyakit. */
-export const healthWords = `${chairWords}|sakit|penyakit|hamil|kehamilan|pregnan\\w*|jantung|diabetes|asma|stroke|illness|sick|heart (condition|disease)`;
+const healthWords = `${chairWords}|${illWords}`;
+
+const womenWords = "perempuan|wanita|muslimah|ibu-ibu|woman|women|female|lady|ladies";
+const aloneWords = "sendiri|sendirian|seorang diri|alone|solo|by (my|her)self|on (my|her) own";
+
+/**
+ * Keadaan jemaah yang ikut disebut dalam pesan: berangkat tanpa mahram, membawa anak, atau soal kesehatan.
+ * Dipakai juga untuk melengkapi jawaban jadwal. String kosong kalau tidak ada.
+ */
+export function personalNote(text: string, lang: Lang): string {
+  const id = lang === "id";
+  if (has(text, "mahram|mahrom|muhrim") || (has(text, womenWords) && has(text, aloneWords))) return faq("mahram", lang);
+  // Anak yang sedang sakit dijawab sebagai soal kesehatan, bukan sekadar "boleh ikut".
+  if (has(text, "anak|anak-anak|bayi|balita|child|children|kids?|infants?|baby|babies") && !has(text, illWords)) return faq("anak", lang);
+  if (has(text, healthWords)) {
+    const doctor = id ? "Layak tidaknya berangkat sebaiknya dikonsultasikan dengan dokter Anda." : "Whether it is right to travel is best checked with your doctor.";
+    const chair = has(text, chairWords) ? (id ? ` Layanan kursi roda dan pendorong ${rupiah(addons.kursiRoda.price, lang)} per orang.` : ` The wheelchair and attendant service is ${rupiah(addons.kursiRoda.price, lang)} per person.`) : "";
+    return `${faq("lansia", lang)} ${doctor}${chair}`;
+  }
+  return "";
+}
 
 /** Jawaban kata kunci dari data di berkas, dipakai saat model bahasa tidak tersedia. */
 export function quickReply(raw: string, lang: Lang, today: string): Reply {
@@ -84,16 +105,9 @@ export function quickReply(raw: string, lang: Lang, today: string): Reply {
   const fiqh = rulingReply(raw, lang);
   if (fiqh) return fiqh;
 
-  if (has(text, "mahram|perempuan sendiri|wanita sendiri|woman alone|women alone")) return { text: faq("mahram", lang), section: "tanya" };
-
-  if (has(text, "anak|anak-anak|bayi|balita|child|children|kids?|infants?|baby|babies")) return { text: faq("anak", lang), section: "tanya" };
-
   // Kesehatan didahulukan dari izin, supaya "aman nggak untuk ibu saya" tidak dijawab dengan nomor izin.
-  if (has(text, healthWords)) {
-    const doctor = id ? "Layak tidaknya berangkat sebaiknya dikonsultasikan dengan dokter Anda." : "Whether it is right to travel is best checked with your doctor.";
-    const chair = has(text, chairWords) ? (id ? ` Layanan kursi roda dan pendorong ${rupiah(addons.kursiRoda.price, lang)} per orang.` : ` The wheelchair and attendant service is ${rupiah(addons.kursiRoda.price, lang)} per person.`) : "";
-    return { text: `${faq("lansia", lang)} ${doctor}${chair}`, section: "tanya" };
-  }
+  const personal = personalNote(raw, lang);
+  if (personal) return { text: personal, section: "tanya" };
 
   if (has(text, "izin|legal|ppiu|pihk|kemenag|resmi|terdaftar|licen[cs]e|licensed|5 pasti|lima pasti|aman|terpercaya|trusted|safe")) {
     return {

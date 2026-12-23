@@ -197,6 +197,15 @@ test("kesehatan jemaah: tanpa jaminan aman, diarahkan ke dokter", () => {
   }
   assert.match(ask("ibu saya 71 tahun pakai kursi roda, aman nggak").text, /Rp1\.500\.000/);
   assert.match(localAnswer(user("my father is 78 and uses a wheelchair, is it safe?"), "en", today).text, /doctor/);
+  assert.match(ask("anak saya sakit asma boleh ikut?").text, /dokter/);
+  assert.doesNotMatch(ask("anak saya sakit asma boleh ikut?").text, /^Boleh/);
+  assert.match(ask("anak umur 5 tahun boleh ikut?").text, /^Boleh/);
+  // Jadwal yang juga menyebut keadaan jemaah dijawab keduanya.
+  const alone = localAnswer(user("I am travelling alone as a woman from Surabaya, when does it leave?"), "en", today);
+  assert.equal(alone.section, "jadwal");
+  assert.match(alone.text, /Saudi regulations/);
+  assert.match(alone.text, /Surabaya \(SUB\)/);
+  assert.doesNotMatch(ask("jadwal dari surabaya kapan saja?").text, /Arab Saudi|dokter/);
   // Pertanyaan izin tetap dijawab dengan Lima Pasti.
   assert.equal(ask("travel ini aman dan terdaftar nggak?").section, "legal");
   // Model tidak boleh menjamin keselamatan.
