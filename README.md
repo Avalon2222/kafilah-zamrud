@@ -112,7 +112,7 @@ Buka `http://localhost:3000`. Beberapa parameter berguna untuk demo:
 - `?kode=KZ-2611#lacak` langsung membuka status pendaftaran tersebut. Kode contoh lain: `KZ-2702` dan `KZ-2540`.
 
 ```bash
-npm test          # 49 tes untuk mesin biaya, jadwal, pelacak, tanya jawab, adegan, dan konsistensi data
+npm test          # 53 tes untuk mesin biaya, jadwal, pelacak, tanya jawab, adegan, dan konsistensi data
 npm run typecheck
 npm run build
 ```
