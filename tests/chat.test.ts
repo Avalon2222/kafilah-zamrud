@@ -193,6 +193,11 @@ test("membandingkan paket tidak memunculkan kartu biaya", () => {
   // Thaif sebagai layanan tambahan tetap terbaca.
   assert.equal(ask("reguler 2 orang tambah tur thaif berapa?").card?.headline, "Rp65.700.000");
   assert.equal(ask("umrah plus thaif untuk 2 orang berapa?").card?.headline, "Rp73.000.000");
+  // Menanyakan tur Thaif sebagai tambahan bukan memilih paket Plus Thaif.
+  const extras = ask("kalau naik kereta cepat ke madinah nambah berapa? terus ada tur ke thaif nggak?");
+  assert.equal(extras.card, undefined);
+  assert.match(extras.text, /Rp1\.250\.000[\s\S]*Rp950\.000/);
+  assert.equal(readModelReply(model("Kereta cepat Haramain Rp1.250.000 per orang, tur sehari ke Thaif Rp950.000 per orang."), user("kalau naik kereta cepat ke madinah nambah berapa? terus ada tur ke thaif nggak?"), "id", today)?.card, undefined);
   // Model yang ikut menulis id paket dirapikan, dan tidak dipasangi kartu.
   const viaModel = readModelReply(model("Umrah Plus Thaif (id thaif) 12 hari, Umrah Reguler [reguler] 9 hari."), user("bedanya plus thaif sama reguler apa ya?"), "id", today);
   assert.equal(viaModel?.text, "Umrah Plus Thaif 12 hari, Umrah Reguler 9 hari.");

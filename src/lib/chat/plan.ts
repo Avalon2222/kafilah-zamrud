@@ -36,17 +36,22 @@ const packWords: [string, string][] = [
 ];
 
 const explicit = "reguler|regular|zamrud|ramadh?an|turki|turkey|istanbul|haji|hajj";
+/** Thaif disebut sebagai paket. */
+const thaifPack = "(plus|paket|umrah) (thaif|taif)";
+/** Thaif disebut sebagai tur tambahan: "tur ke Thaif", "tambah tur Thaif", "day trip to Taif". */
+const thaifTrip = "(tur|tour|trip|wisata|jalan-jalan|tambah|tambahan|add|extra)( [a-z]+){0,2} (thaif|taif)";
+const thaifExtra = (text: string) => has(text, "thaif|taif") && (has(text, explicit) || (has(text, thaifTrip) && !has(text, thaifPack)));
 
 export function readPack(text: string): string | undefined {
   // "Reguler tambah tur Thaif" tetap paket reguler: Thaif di situ layanan tambahan.
-  if (has(text, "thaif|taif") && has(text, explicit)) return packWords.find(([id, words]) => id !== "thaif" && has(text, words))?.[0];
+  if (thaifExtra(text)) return packWords.find(([id, words]) => id !== "thaif" && has(text, words))?.[0];
   return packWords.find(([, words]) => has(text, words))?.[0];
 }
 
 const namedPacks: [string, string][] = [
   ["reguler", "reguler|regular"],
   ["zamrud", "zamrud"],
-  ["thaif", "(plus|paket|umrah) (thaif|taif)"],
+  ["thaif", thaifPack],
   ["turki", "turki|turkey|türkiye|turkiye|istanbul"],
   ["ramadhan-awal", "awal ramadh?an|ramadh?an awal|early ramadan"],
   ["ramadhan-akhir", "akhir ramadh?an|ramadh?an akhir|late ramadan|last ten (nights|days)"],
@@ -127,7 +132,7 @@ export function readAddons(text: string): AddonId[] {
   if (has(text, "kursi roda|wheelchair")) found.push("kursiRoda");
   if (has(text, "kereta|kereta cepat|haramain|train")) found.push("kereta");
   // "Plus Thaif" di samping paket lain adalah paket yang sedang ditimbang, bukan layanan tambahan.
-  if (has(text, "thaif|taif") && has(text, explicit) && !packsNamed(text).includes("thaif")) found.push("thaif");
+  if (thaifExtra(text) && !packsNamed(text).includes("thaif")) found.push("thaif");
   if (has(text, "asuransi plus|insurance plus|tambah asuransi|extra insurance")) found.push("asuransi");
   return found;
 }
