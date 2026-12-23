@@ -2,9 +2,10 @@ import { packages } from "../../data/packages.ts";
 import { todayJakarta } from "../format.ts";
 import type { Lang } from "../types.ts";
 import { facts, systemPrompt } from "./knowledge.ts";
-import { cardText, cleanBrief, costCard, isReady } from "./plan.ts";
+import type { Room } from "../price.ts";
+import { asksPlan, cardText, cleanBrief, costCard, isReady } from "./plan.ts";
 import { addonReply, sections } from "./quick.ts";
-import { askMissing, asksCost, briefFromTurns, engineAnswer, localAnswer } from "./reply.ts";
+import { askMissing, asksCost, briefFromTurns, costIntro, engineAnswer, localAnswer } from "./reply.ts";
 import type { Answer, Turn } from "./reply.ts";
 
 const API_URL = process.env.CHAT_API_URL || "https://api.groq.com/openai/v1/chat/completions";
@@ -76,6 +77,16 @@ const asksPrice = /harga|biaya|berapa|tarif|price|cost|how much/i;
 const unsure = /belum tahu|tidak tahu|belum ada informasi|don['’]t know|do not know|no information/i;
 /** Model tidak boleh memutuskan hukum ibadah. */
 const rules = /\b(hukumnya|tidak sah|batal umrah|wajib membayar dam|haram hukumnya|is (not )?permissible|is invalid)\b/i;
+/** Model juga tidak boleh menjamin keselamatan atau kesehatan jemaah. */
+const guarantees = /\b(pasti|tentu|sangat|dijamin|sepenuhnya|dengan) aman\b|\baman sepenuhnya\b|100% aman|\b(perfectly|completely|totally|absolutely|entirely|very) safe\b|\bsafely\b/i;
+/** Pengunjung menyebut isi kamar, jadi tebakan kamar dari model boleh dipakai. */
+const mentionsRoom = /kamar|sekamar|rooms?\b|double|twin|triple|quad/i;
+/** Sebutan isi kamar di kalimat pengantar, untuk dicocokkan dengan kartu. */
+const roomWords: Record<Room, RegExp> = {
+  quad: /kamar (ber)?empat|quad/i,
+  triple: /kamar (ber)?tiga|triple/i,
+  double: /kamar (ber)?dua|double|twin/i,
+};
 
 /**
  * Memeriksa keluaran model. Null berarti jawabannya tidak layak tampil.
@@ -91,7 +102,7 @@ export function readModelReply(content: string, turns: Turn[], lang: Lang, today
   }
   if (!parsed || typeof parsed.reply !== "string") return null;
   const text = tidy(parsed.reply);
-  if (!text || rules.test(text)) return null;
+  if (!text || rules.test(text) || guarantees.test(text)) return null;
 
   const last = turns.at(-1)?.text ?? "";
   const userText = turns.filter((turn) => turn.role === "user").map((turn) => turn.text).join("\n");
@@ -104,8 +115,8 @@ export function readModelReply(content: string, turns: Turn[], lang: Lang, today
     // Tebakan model hanya melengkapi paket dan kamar yang belum terbaca pola.
     const said = briefFromTurns(turns);
     const guess = cleanBrief(parsed.brief);
-    const brief = { ...said, pack: said.pack ?? guess.pack, room: said.room ?? guess.room };
-    if (isReady(brief)) card = costCard(brief, lang, today);
+    const brief = { ...said, pack: said.pack ?? guess.pack, room: said.room ?? (mentionsRoom.test(last) ? guess.room : undefined) };
+    if (isReady(brief)) card = costCard(brief, lang, today, { plan: asksPlan(last) });
   }
   if (!card) {
     // Model menjanjikan kartu yang tidak ada, atau menyerah padahal tinggal menanyakan paketnya.
@@ -122,6 +133,12 @@ export function readModelReply(content: string, turns: Turn[], lang: Lang, today
   if (amountsIn(text).some((amount) => !known.some((item) => near(item, amount)))) return null;
 
   const section = sections.find((item) => item === parsed.section);
+  if (card?.action.type === "cost") {
+    // "Berdua" sering dibaca model sebagai isi kamar. Kalau pengantarnya menyebut kamar yang berbeda dari kartu, pengantar baku yang dipakai.
+    const room = card.action.input.room;
+    const clash = (Object.keys(roomWords) as Room[]).some((item) => item !== room && roomWords[item].test(text));
+    return { text: clash ? (engine?.text ?? costIntro(lang)) : text, card, section: "biaya" };
+  }
   if (card) return { text, card, section: card.action.type === "track" ? "lacak" : "biaya" };
   return { text, ...(section ? { section } : {}) };
 }

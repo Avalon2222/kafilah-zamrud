@@ -4,7 +4,7 @@ import { findBooking } from "../../data/tracker.ts";
 import { monthName, rupiah, rupiahShort, todayJakarta } from "../format.ts";
 import { readCode } from "../track.ts";
 import type { Lang } from "../types.ts";
-import { budgetLines, costCard, departureLines, has, isReady, priceList, readAddons, readBrief, readFrom, trackCard } from "./plan.ts";
+import { asksPlan, budgetLines, costCard, departureLines, has, isReady, priceList, readAddons, readBrief, readFrom, trackCard } from "./plan.ts";
 import type { Brief, Card } from "./plan.ts";
 import { conceptReply, quickReply, rulingReply } from "./quick.ts";
 import type { Reply } from "./quick.ts";
@@ -23,6 +23,9 @@ const costWords = "biaya|harga|total|hitung|hitungkan|estimasi|tarif|berapaan|co
 const howMany = "berapa (lama|hari|malam|orang|kursi|jam|tahun|bulan|kali|jauh|meter|km)|masa tunggu";
 const pricey = (text: string) => has(text, costWords) || (has(text, "berapa|brp") && !has(text, howMany));
 const otherWords = "termasuk|include[sd]?|fasilitas|dokumen|syarat|paspor|visa|cicil|cicilan|dp|uang muka|batal|refund|masa tunggu|porsi|hotel|jarak|manasik|izin";
+
+/** Kalimat pengantar kartu biaya. */
+export const costIntro = (lang: Lang) => (lang === "id" ? "Ini rincian biayanya. Buka di kalkulator untuk mengatur kamar dan layanan tambahan." : "Here is the cost. Open it in the calculator to change the room and extras.");
 
 /** Pesan ini meminta hitungan biaya: menyebut harga, jumlah jemaah, atau pilihan kamar. */
 export function asksCost(text: string): boolean {
@@ -103,7 +106,7 @@ export function engineAnswer(turns: Turn[], lang: Lang, today: string = todayJak
   if (asksCost(text)) {
     if (isReady(brief)) {
       const note = brief.pilgrims ? "" : id ? " Hitungan ini untuk satu jemaah; sebutkan jumlahnya kalau lebih." : " This is for one pilgrim; tell me the number if there are more.";
-      return { section: "biaya", card: costCard(brief, lang, today, { month: fresh.month, from }), text: `${id ? "Ini rincian biayanya. Buka di kalkulator untuk mengatur kamar dan layanan tambahan." : "Here is the cost. Open it in the calculator to change the room and extras."}${note}` };
+      return { section: "biaya", card: costCard(brief, lang, today, { month: fresh.month, from, plan: asksPlan(text) }), text: `${costIntro(lang)}${note}` };
     }
   }
 

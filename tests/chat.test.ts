@@ -156,13 +156,53 @@ test("jawaban model: kartu selalu dari mesin, janji kartu kosong diganti pertany
   const withCard = readModelReply(model("Umrah Reguler mulai Rp31.900.000 per orang."), user("reguler berapa?"), "id", today);
   assert.equal(withCard?.card?.headline, "Rp31.900.000");
   assert.equal(withCard?.section, "biaya");
-  const guessed = readModelReply(model("Ini rinciannya.", { brief: { pack: "zamrud", room: "double" } }), user("paket yang hotelnya nempel masjid buat 2 orang berapa?"), "id", today);
-  assert.equal(guessed?.card?.headline, "Rp98.600.000");
+  // "2 orang" bukan isi kamar: tebakan kamar dari model hanya dipakai kalau pengunjung menyebut kamar.
+  const guessed = readModelReply(model("Berikut harga Umrah Zamrud dengan kamar berdua:", { brief: { pack: "zamrud", room: "double" } }), user("paket yang hotelnya nempel masjid buat 2 orang berapa?"), "id", today);
+  assert.equal(guessed?.card?.headline, "Rp83.000.000");
+  assert.doesNotMatch(guessed?.text ?? "", /berdua/);
+  const roomed = readModelReply(model("Ini rinciannya.", { brief: { pack: "zamrud", room: "double" } }), user("paket yang hotelnya nempel masjid, kamar untuk dua orang saja, berapa?"), "id", today);
+  assert.equal(roomed?.card?.headline, "Rp98.600.000");
   const promised = readModelReply(model("Berikut kartu biaya untuk Anda."), user("berapa biayanya?"), "id", today);
   assert.equal(promised?.card, undefined);
   assert.match(promised?.text ?? "", /Paket yang mana/);
   // Jawaban mesin tanpa kartu (kode tidak dikenal) dipakai apa adanya.
   assert.match(readModelReply(model("Pendaftaran Anda sudah lunas."), user("cek KZ-0000"), "id", today)?.text ?? "", /tidak ditemukan/);
+});
+
+test("cicilan ditulis mesin di kartu, pengantar model yang salah kamar diganti", () => {
+  const plan = ask("bisa dicicil berapa kali? kalau zamrud berdua cicilannya berapa per bulan?");
+  assert.equal(plan.card?.headline, "Rp83.000.000");
+  assert.ok(plan.card?.lines.includes("Dicicil 2 bulan: Rp34.000.000 per bulan, lunas paling lambat 25 Feb 2027"));
+  // Tanpa pertanyaan cicilan, kartunya tetap ringkas.
+  assert.ok(!ask("zamrud untuk 2 orang berapa?").card?.lines.some((line) => /cicil/i.test(line)));
+  assert.ok(ask("reguler 2 orang berangkat januari, bisa dicicil?").card?.lines.some((line) => /dilunasi sekaligus/.test(line)));
+  assert.ok(ask("haji khusus untuk 2 orang, cicilannya gimana?").card?.lines.some((line) => /nomor porsi/.test(line)));
+  const english = localAnswer(user("how much is zamrud for 2 people, and what is the monthly instalment?"), "en", today);
+  assert.ok(english.card?.lines.includes("Over 2 months: Rp34,000,000 a month, settled by Feb 25, 2027"));
+
+  const viaModel = readModelReply(model("Untuk kamar berdua, cicilan per bulan akan ditentukan oleh sistem."), user("kalau zamrud berdua cicilannya berapa per bulan?"), "id", today);
+  assert.equal(viaModel?.card?.headline, "Rp83.000.000");
+  assert.doesNotMatch(viaModel?.text ?? "", /kamar berdua/);
+  assert.ok(viaModel?.card?.lines.some((line) => /Dicicil 2 bulan/.test(line)));
+  // Pengantar yang cocok dengan kartu dibiarkan.
+  assert.match(readModelReply(model("Berikut rincian Umrah Zamrud untuk kamar berdua."), user("zamrud 2 orang kamar berdua berapa?"), "id", today)?.text ?? "", /kamar berdua/);
+});
+
+test("kesehatan jemaah: tanpa jaminan aman, diarahkan ke dokter", () => {
+  for (const text of ["ibu saya 71 tahun pakai kursi roda, aman nggak", "saya hamil 5 bulan, aman ikut umrah?", "ayah saya punya penyakit jantung, bisa ikut?"]) {
+    const reply = ask(text);
+    assert.equal(reply.section, "tanya", text);
+    assert.match(reply.text, /dokter/, text);
+    assert.doesNotMatch(reply.text, /izin|Pasti/, text);
+  }
+  assert.match(ask("ibu saya 71 tahun pakai kursi roda, aman nggak").text, /Rp1\.500\.000/);
+  assert.match(localAnswer(user("my father is 78 and uses a wheelchair, is it safe?"), "en", today).text, /doctor/);
+  // Pertanyaan izin tetap dijawab dengan Lima Pasti.
+  assert.equal(ask("travel ini aman dan terdaftar nggak?").section, "legal");
+  // Model tidak boleh menjamin keselamatan.
+  assert.equal(readModelReply(model("Ibu Anda dapat ikut umrah dengan aman."), user("ibu saya 71 tahun, aman nggak?"), "id", today), null);
+  assert.equal(readModelReply(model("Your father can travel safely with us."), user("my father is 78, is it safe?"), "en", today), null);
+  assert.ok(readModelReply(model("Kami menyiapkan pendamping untuk tiap 15 jemaah. Mohon konsultasikan dengan dokter Anda."), user("ibu saya 71 tahun, aman nggak?"), "id", today));
 });
 
 test("hitungan yang menyebut bulan atau bandara memakai jadwal yang diminta", () => {

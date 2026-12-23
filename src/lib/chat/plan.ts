@@ -4,8 +4,8 @@ import { addonIds, addons, findPackage, packages } from "../../data/packages.ts"
 import type { AddonId, PackageKind } from "../../data/packages.ts";
 import { stepNames } from "../../data/tracker.ts";
 import type { Booking } from "../../data/tracker.ts";
-import { longDate, meters, monthName, rupiah, rupiahShort, shortDate } from "../format.ts";
-import { cleanInput, quote, rooms, withinBudget } from "../price.ts";
+import { addDays, longDate, meters, monthName, rupiah, rupiahShort, shortDate } from "../format.ts";
+import { cleanInput, quote, rooms, savingsPlan, withinBudget } from "../price.ts";
 import type { QuoteInput, Room } from "../price.ts";
 import { summarize } from "../track.ts";
 import type { Lang } from "../types.ts";
@@ -151,11 +151,15 @@ export function nextOpen(packageId: string, today: string): Departure | undefine
   return upcoming(today).find((item) => item.packageId === packageId && ["open", "few"].includes(seatStatus(item, today)));
 }
 
+/** Pesan ini menanyakan cicilan. */
+export const asksPlan = (text: string) => has(text, "cicil|cicilan|dicicil|angsur|angsuran|per bulan|sebulan|instal?ments?|monthly|a month|per month");
+
 /**
  * Kartu biaya. Kalau jemaah menyebut bulan atau bandara berangkat, jadwal di kartu mengikuti
  * permintaan itu selama masih ada yang dibuka; kalau tidak ada, kartu mengatakannya.
+ * Rencana cicilan ikut ditulis kalau ditanyakan.
  */
-export function costCard(brief: ReadyBrief, lang: Lang, today: string, wish: { month?: number; from?: Departure["from"] } = {}): Card {
+export function costCard(brief: ReadyBrief, lang: Lang, today: string, wish: { month?: number; from?: Departure["from"]; plan?: boolean } = {}): Card {
   const id = lang === "id";
   const input = cleanInput({ packageId: brief.pack, pilgrims: brief.pilgrims ?? 1, room: brief.room ?? "quad", addons: brief.addons ?? [] });
   const result = quote(input);
@@ -182,6 +186,12 @@ export function costCard(brief: ReadyBrief, lang: Lang, today: string, wish: { m
     lines.push(id ? `Belum ada jadwal paket ini${scope} yang masih dibuka.` : `This package has no open departure${scope} yet.`);
   }
   if (next) lines.push(`${wished ? (id ? "Berangkat" : "Departure") : id ? "Berangkat terdekat" : "Next departure"}: ${shortDate(next.date, lang)} ${id ? "dari" : "from"} ${airports[next.from]}, ${id ? `sisa ${next.left} kursi` : `${next.left} seats left`}`);
+  if (wish.plan) {
+    const plan = savingsPlan(result, next, today);
+    if (pack.kind === "haji") lines.push(id ? "Setoran awal mengamankan nomor porsi; sisanya dilunasi mengikuti jadwal dari pemerintah." : "The initial deposit secures your queue number; the balance follows the government's schedule.");
+    else if (plan && next) lines.push(id ? `Dicicil ${plan.months} bulan: ${rupiah(plan.monthly, lang)} per bulan, lunas paling lambat ${shortDate(addDays(next.date, -30), lang)}` : `Over ${plan.months} months: ${rupiah(plan.monthly, lang)} a month, settled by ${shortDate(addDays(next.date, -30), lang)}`);
+    else if (next) lines.push(id ? "Keberangkatan sudah dekat, jadi sisa biaya dilunasi sekaligus setelah uang muka." : "Departure is close, so the balance is paid in full after the deposit.");
+  }
   if (brief.budget) {
     const fits = brief.budget >= result.perPerson;
     lines.push(

@@ -69,6 +69,10 @@ const packSummary = (id: string, lang: Lang): string => {
   return `${pack.name[lang]}: ${pack.tagline[lang]}\n${pack.days} ${ind ? "hari" : "days"} (${nights}) · ${ind ? `hotel bintang ${pack.stars}, ${meters(pack.makkahMeters, lang)} dari pelataran` : `${pack.stars}-star hotel, ${meters(pack.makkahMeters, lang)} from the courtyard`} · ${ind ? "mulai" : "from"} ${rupiah(pack.price, lang)}`;
 };
 
+const chairWords = "lansia|lanjut usia|orang ?tua|sepuh|kursi roda|wheelchair|elderly|difabel|disabilitas|disabilit\\w*|[6-9]\\d (tahun|thn|th)|[6-9]\\d years? old";
+/** Pertanyaan seputar kesehatan jemaah: lansia, kursi roda, hamil, atau penyakit. */
+export const healthWords = `${chairWords}|sakit|penyakit|hamil|kehamilan|pregnan\\w*|jantung|diabetes|asma|stroke|illness|sick|heart (condition|disease)`;
+
 /** Jawaban kata kunci dari data di berkas, dipakai saat model bahasa tidak tersedia. */
 export function quickReply(raw: string, lang: Lang, today: string): Reply {
   const id = lang === "id";
@@ -83,6 +87,13 @@ export function quickReply(raw: string, lang: Lang, today: string): Reply {
   if (has(text, "mahram|perempuan sendiri|wanita sendiri|woman alone|women alone")) return { text: faq("mahram", lang), section: "tanya" };
 
   if (has(text, "anak|anak-anak|bayi|balita|child|children|kids?|infants?|baby|babies")) return { text: faq("anak", lang), section: "tanya" };
+
+  // Kesehatan didahulukan dari izin, supaya "aman nggak untuk ibu saya" tidak dijawab dengan nomor izin.
+  if (has(text, healthWords)) {
+    const doctor = id ? "Layak tidaknya berangkat sebaiknya dikonsultasikan dengan dokter Anda." : "Whether it is right to travel is best checked with your doctor.";
+    const chair = has(text, chairWords) ? (id ? ` Layanan kursi roda dan pendorong ${rupiah(addons.kursiRoda.price, lang)} per orang.` : ` The wheelchair and attendant service is ${rupiah(addons.kursiRoda.price, lang)} per person.`) : "";
+    return { text: `${faq("lansia", lang)} ${doctor}${chair}`, section: "tanya" };
+  }
 
   if (has(text, "izin|legal|ppiu|pihk|kemenag|resmi|terdaftar|licen[cs]e|licensed|5 pasti|lima pasti|aman|terpercaya|trusted|safe")) {
     return {
@@ -102,10 +113,6 @@ export function quickReply(raw: string, lang: Lang, today: string): Reply {
 
   if (has(text, "dokumen|syarat|persyaratan|paspor|passport|vaksin|vaccin\\w*|meningitis|documents?|requirements?|bawa apa|perlengkapan|packing|koper")) {
     return { text: faq("dokumen", lang), section: "persiapan" };
-  }
-
-  if (has(text, "lansia|lanjut usia|orang ?tua|sepuh|kursi roda|wheelchair|elderly|difabel|disabilitas|sakit")) {
-    return { text: `${faq("lansia", lang)} ${id ? `Layanan kursi roda dan pendorong ${rupiah(addons.kursiRoda.price, lang)} per orang.` : `The wheelchair and attendant service is ${rupiah(addons.kursiRoda.price, lang)} per person.`}`, section: "tanya" };
   }
 
   const extras = addonReply(raw, lang);
