@@ -4,7 +4,7 @@ import { fullAddress, site } from "../../data/site.ts";
 import { bookingCodes } from "../../data/tracker.ts";
 import { meters, rupiah } from "../format.ts";
 import type { Lang } from "../types.ts";
-import { addonLines, departureLines, has, priceList, readAddons, readFrom, readPack } from "./plan.ts";
+import { addonLines, departureLines, has, packsNamed, priceList, readAddons, readFrom, readPack } from "./plan.ts";
 
 export const sections = ["paket", "jadwal", "biaya", "manasik", "persiapan", "lacak", "legal", "tanya", "daftar"] as const;
 export type Section = (typeof sections)[number];
@@ -155,6 +155,10 @@ export function quickReply(raw: string, lang: Lang, today: string): Reply {
       section: "jadwal",
     };
   }
+
+  // Dua paket disebut sekaligus: tampilkan ringkasan keduanya supaya mudah ditimbang.
+  const weighed = packsNamed(text);
+  if (weighed.length > 1 && !has(text, "masa tunggu|antre|antrean|antri|porsi|waiting|queue")) return { text: weighed.map((item) => packSummary(item, lang)).join("\n"), section: "paket" };
 
   if (has(text, "masa tunggu|antre|antrean|antri|porsi|waiting|queue|berapa (lama|tahun)") || (pack === "haji-khusus" && !has(text, "biaya|harga|price|cost"))) {
     return { text: `${faq("haji", lang)}\n${packSummary("haji-khusus", lang)}`, section: "paket" };

@@ -60,10 +60,14 @@ export function amountsIn(text: string): number[] {
 
 const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(a, b) * 0.011;
 
-/** Rapikan gaya tulis model: tanpa markdown, persen tanpa spasi, tanda hubung biasa. */
+/** Id paket yang ikut tertulis, misalnya "(id thaif)" atau "[zamrud]". */
+const packIds = new RegExp(`\\s*[([](id\\s+)?(${packages.map((pack) => pack.id).join("|")})[)\\]]`, "gi");
+
+/** Rapikan gaya tulis model: tanpa markdown, tanpa id paket, persen tanpa spasi, tanda hubung biasa. */
 function tidy(raw: string): string {
   return raw
     .replace(/<think>[\s\S]*?<\/think>/g, "")
+    .replace(packIds, "")
     .replace(/\*\*|^#+\s*/gm, "")
     .replace(/[\u2010\u2011\u2013\u2014]/g, "-")
     .replace(/(\d)[ \u00a0\u202f]+%/g, "$1%")

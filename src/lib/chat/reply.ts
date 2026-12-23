@@ -4,7 +4,7 @@ import { findBooking } from "../../data/tracker.ts";
 import { monthName, rupiah, rupiahShort, todayJakarta } from "../format.ts";
 import { readCode } from "../track.ts";
 import type { Lang } from "../types.ts";
-import { asksPlan, budgetLines, costCard, departureLines, has, isReady, priceList, readAddons, readBrief, readFrom, trackCard } from "./plan.ts";
+import { asksPlan, budgetLines, compares, costCard, departureLines, has, isReady, priceList, readAddons, readBrief, readFrom, trackCard } from "./plan.ts";
 import type { Brief, Card } from "./plan.ts";
 import { conceptReply, personalNote, quickReply, rulingReply } from "./quick.ts";
 import type { Reply } from "./quick.ts";
@@ -30,6 +30,7 @@ export const costIntro = (lang: Lang) => (lang === "id" ? "Ini rincian biayanya.
 /** Pesan ini meminta hitungan biaya: menyebut harga, jumlah jemaah, atau pilihan kamar. */
 export function asksCost(text: string): boolean {
   const fresh = readBrief(text);
+  if (compares(text)) return false;
   if (has(text, scheduleWords) && !pricey(text)) return false;
   if (has(text, otherWords) && !has(text, costWords) && fresh.pilgrims === undefined) return false;
   return pricey(text) || fresh.pilgrims !== undefined || fresh.room !== undefined || (Boolean(fresh.addons?.length) && Boolean(fresh.pack));

@@ -169,6 +169,26 @@ test("jawaban model: kartu selalu dari mesin, janji kartu kosong diganti pertany
   assert.match(readModelReply(model("Pendaftaran Anda sudah lunas."), user("cek KZ-0000"), "id", today)?.text ?? "", /tidak ditemukan/);
 });
 
+test("membandingkan paket tidak memunculkan kartu biaya", () => {
+  const thaif = ask("assalamualaikum, saya baru pertama kali mau umrah. bedanya plus thaif sama reguler apa ya?");
+  assert.equal(thaif.card, undefined);
+  assert.match(thaif.text, /Umrah Reguler/);
+  assert.match(thaif.text, /Umrah Plus Thaif/);
+  assert.equal(ask("reguler atau zamrud untuk 2 orang, berapa?").card, undefined);
+  assert.equal(ask("mending zamrud atau yang lain ya untuk 2 orang?").card, undefined);
+  // Paket yang ditimbang tidak terbawa ke pertanyaan berikutnya.
+  const next = localAnswer(user("bedanya plus thaif sama reguler apa ya?", "untuk 2 orang berapa?"), "id", today);
+  assert.equal(next.card, undefined);
+  assert.match(next.text, /Paket yang mana/);
+  // Thaif sebagai layanan tambahan tetap terbaca.
+  assert.equal(ask("reguler 2 orang tambah tur thaif berapa?").card?.headline, "Rp65.700.000");
+  assert.equal(ask("umrah plus thaif untuk 2 orang berapa?").card?.headline, "Rp73.000.000");
+  // Model yang ikut menulis id paket dirapikan, dan tidak dipasangi kartu.
+  const viaModel = readModelReply(model("Umrah Plus Thaif (id thaif) 12 hari, Umrah Reguler [reguler] 9 hari."), user("bedanya plus thaif sama reguler apa ya?"), "id", today);
+  assert.equal(viaModel?.text, "Umrah Plus Thaif 12 hari, Umrah Reguler 9 hari.");
+  assert.equal(viaModel?.card, undefined);
+});
+
 test("cicilan ditulis mesin di kartu, pengantar model yang salah kamar diganti", () => {
   const plan = ask("bisa dicicil berapa kali? kalau zamrud berdua cicilannya berapa per bulan?");
   assert.equal(plan.card?.headline, "Rp83.000.000");

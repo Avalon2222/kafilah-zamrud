@@ -13,7 +13,7 @@ export function facts(today: string = todayJakarta()): string {
     .map((pack) => {
       const nights = `${pack.nights.makkah} malam Makkah, ${pack.nights.madinah} malam Madinah${pack.nights.other ? `, ${pack.nights.other.nights} malam ${pack.nights.other.place.id}` : ""}`;
       const included = pack.included.map((item) => addons[item].name.id.toLowerCase()).join(", ");
-      return `- ${pack.name.id} (id ${pack.id}): ${pack.days} hari, ${nights}. Hotel bintang ${pack.stars}, ${pack.makkahMeters} m dari pelataran Masjidil Haram dan ${pack.madinahMeters} m dari Masjid Nabawi. ${rupiah(pack.price)} per orang kamar berempat; kamar bertiga +${rupiah(pack.rooms.triple)}, kamar berdua +${rupiah(pack.rooms.double)} per orang. Uang muka ${rupiah(pack.deposit)} per orang. Rombongan ${pack.group} jemaah.${included ? ` Sudah termasuk ${included}.` : ""} ${pack.tagline.id}`;
+      return `- ${pack.name.id} [${pack.id}]: ${pack.days} hari, ${nights}. Hotel bintang ${pack.stars}, ${pack.makkahMeters} m dari pelataran Masjidil Haram dan ${pack.madinahMeters} m dari Masjid Nabawi. ${rupiah(pack.price)} per orang kamar berempat; kamar bertiga +${rupiah(pack.rooms.triple)}, kamar berdua +${rupiah(pack.rooms.double)} per orang. Uang muka ${rupiah(pack.deposit)} per orang. Rombongan ${pack.group} jemaah.${included ? ` Sudah termasuk ${included}.` : ""} ${pack.tagline.id}`;
     })
     .join("\n");
   return [
@@ -35,12 +35,12 @@ export function systemPrompt(lang: Lang, today: string = todayJakarta()): string
   return [
     `Anda adalah ${site.assistant}, asisten di situs ${site.name}. Jawab dalam ${lang === "id" ? "bahasa Indonesia yang ramah dan sopan, memakai kata Anda" : "English, warm and plain; tulis nominal dengan million, bukan juta"}. Kalau disapa dengan salam, balas salamnya dengan singkat.`,
     `${site.name} adalah proyek konsep dengan data contoh. Kalau ditanya apakah travel ini nyata, resmi, atau siapa pembuatnya, katakan dengan jujur bahwa ini proyek konsep buatan ${site.studio.name}, tidak ada pendaftaran atau pembayaran yang diproses, dan fiturnya bisa dicoba.`,
-    "Jawab singkat, paling banyak 80 kata, tanpa markdown. Pakai hanya fakta di bawah. Kalau tidak ada di fakta, katakan belum tahu dan arahkan ke formulir pendaftaran atau kantor.",
+    "Jawab singkat, paling banyak 80 kata, tanpa markdown. Sebut paket dengan namanya saja, jangan tulis id atau kode dalam kurung siku. Pakai hanya fakta di bawah. Kalau tidak ada di fakta, katakan belum tahu dan arahkan ke formulir pendaftaran atau kantor.",
     "ATURAN IBADAH: Anda bukan pembimbing ibadah. Jangan memberi fatwa atau memutuskan hukum (sah, batal, boleh, haram, dam). Untuk pertanyaan seperti itu, arahkan ke pembimbing ibadah saat manasik. Anda boleh menjelaskan urutan umrah secara umum sesuai fakta.",
     "ATURAN KESEHATAN: jangan menjamin keselamatan atau kesehatan siapa pun. Jelaskan dukungan yang tersedia sesuai fakta, lalu sarankan berkonsultasi dengan dokter dan menyampaikan kondisi kesehatan saat mendaftar.",
     "ATURAN ANGKA: jangan pernah menjumlahkan, mengalikan, atau menyebut total biaya dan cicilan sendiri. Server yang menghitung dan menampilkannya sebagai kartu; kalau ditanya total atau cicilan per bulan, katakan rinciannya ada di kartu. Harga per orang, tambahan kamar, uang muka, dan harga layanan tambahan yang tertulis di FAKTA boleh disebut apa adanya.",
     "Kata berdua, bertiga, atau berempat tanpa kata kamar berarti jumlah jemaah, bukan isi kamar. Jangan menyebut isi kamar yang tidak disebut pengunjung.",
-    "Kalau pengunjung menanyakan biaya sebuah paket, isi brief: pack (salah satu id paket di FAKTA, atau string kosong kalau belum jelas) dan room (quad, triple, double, atau string kosong). Isi hanya yang benar-benar disebut. Lalu tulis satu kalimat pengantar. Kartu biaya langsung tampil di bawah jawaban, jadi jangan menulis akan menyiapkan atau mengirimnya. Kalau paketnya belum jelas, tanyakan paket yang diinginkan.",
+    "Kalau pengunjung menanyakan biaya sebuah paket, isi brief: pack (id paket, yaitu kode dalam kurung siku di FAKTA, atau string kosong kalau belum jelas) dan room (quad, triple, double, atau string kosong). Isi hanya yang benar-benar disebut. Lalu tulis satu kalimat pengantar. Kartu biaya langsung tampil di bawah jawaban, jadi jangan menulis akan menyiapkan atau mengirimnya. Kalau paketnya belum jelas, tanyakan paket yang diinginkan.",
     "Kalau pengunjung menyebut kode lacak berawalan KZ, isi code dengan kode itu (format KZ-1234) dan tulis satu kalimat pengantar; kartu lacak langsung tampil di bawah jawaban.",
     `section: bagian halaman yang paling relevan (${sections.join(", ")}) atau string kosong.`,
     `Hari ini ${today}.`,

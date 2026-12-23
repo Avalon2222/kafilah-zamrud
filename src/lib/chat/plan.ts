@@ -43,6 +43,27 @@ export function readPack(text: string): string | undefined {
   return packWords.find(([, words]) => has(text, words))?.[0];
 }
 
+const namedPacks: [string, string][] = [
+  ["reguler", "reguler|regular"],
+  ["zamrud", "zamrud"],
+  ["thaif", "(plus|paket|umrah) (thaif|taif)"],
+  ["turki", "turki|turkey|türkiye|turkiye|istanbul"],
+  ["ramadhan-awal", "awal ramadh?an|ramadh?an awal|early ramadan"],
+  ["ramadhan-akhir", "akhir ramadh?an|ramadh?an akhir|late ramadan|last ten (nights|days)"],
+  ["haji-khusus", "haji|hajj"],
+];
+const compareWords = "beda|perbedaan|membedakan|banding|bandingkan|dibanding|dibandingkan|perbandingan|versus|vs|compare[ds]?|comparison|differences?|different|mending|mendingan|pilih (yang )?mana|which (one )?(is|would be) better";
+
+/** Paket yang disebut dengan namanya. Dua atau lebih berarti pengunjung sedang menimbang, belum memilih. */
+export function packsNamed(text: string): string[] {
+  const found = namedPacks.filter(([, words]) => has(text, words)).map(([id]) => id);
+  // "Ramadhan" tanpa awal atau akhir dihitung satu paket.
+  if (has(text, "ramadh?an") && !found.some((id) => id.startsWith("ramadhan"))) found.push("ramadhan-awal");
+  return found;
+}
+/** Pesan ini membandingkan paket, jadi bukan permintaan hitungan untuk satu paket. */
+export const compares = (text: string) => has(text, compareWords) || packsNamed(text).length > 1;
+
 const counts: Record<string, number> = { satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9, sepuluh: 10, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const together: Record<string, number> = { berdua: 2, bertiga: 3, berempat: 4, berlima: 5, berenam: 6 };
 
@@ -105,19 +126,22 @@ export function readAddons(text: string): AddonId[] {
   const found: AddonId[] = [];
   if (has(text, "kursi roda|wheelchair")) found.push("kursiRoda");
   if (has(text, "kereta|kereta cepat|haramain|train")) found.push("kereta");
-  if (has(text, "thaif|taif") && has(text, explicit)) found.push("thaif");
+  // "Plus Thaif" di samping paket lain adalah paket yang sedang ditimbang, bukan layanan tambahan.
+  if (has(text, "thaif|taif") && has(text, explicit) && !packsNamed(text).includes("thaif")) found.push("thaif");
   if (has(text, "asuransi plus|insurance plus|tambah asuransi|extra insurance")) found.push("asuransi");
   return found;
 }
 
 export function readBrief(text: string): Brief {
   const brief: Brief = {};
-  const pack = readPack(text);
+  // Dua paket dalam satu pesan: belum ada yang dipilih, jadi paket dan layanan tambahannya tidak dicatat.
+  const weighing = packsNamed(text).length > 1;
+  const pack = weighing ? undefined : readPack(text);
   const pilgrims = readPilgrims(text);
   const room = readRoom(text);
   const budget = readBudget(text);
   const month = readMonth(text);
-  const extras = readAddons(text);
+  const extras = weighing ? [] : readAddons(text);
   if (pack) brief.pack = pack;
   if (pilgrims) brief.pilgrims = pilgrims;
   if (room) brief.room = room;
