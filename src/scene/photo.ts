@@ -59,6 +59,7 @@ uniform sampler2D uInk;
 uniform sampler2D uDepth;
 uniform float uHasInk;
 uniform float uFeather;
+uniform float uFloor;
 uniform vec2 uSpan;
 uniform vec2 uFocus;
 uniform float uPush;
@@ -88,11 +89,15 @@ float lattice(vec2 p) {
   return gridLine(a, 1.0) * 0.55 + gridLine(b, 1.0) * 0.55;
 }
 
-/** 1 di dalam foto. Saat foto tidak menutup layar, tepinya melebur ke kertas. */
+/**
+ * 1 di dalam foto. Saat foto tidak menutup layar, tepinya melebur ke kertas.
+ * Tepi bawah punya kelembutan sendiri untuk adegan yang berhenti di atas teks penutup.
+ */
 float inside(vec2 uv) {
   vec2 soft = vec2(uFeather, uFeather * uAspect);
-  vec2 edge = smoothstep(vec2(0.0), soft, uv) * smoothstep(vec2(0.0), soft, 1.0 - uv);
-  return edge.x * edge.y;
+  vec2 near = smoothstep(vec2(0.0), soft, uv);
+  vec2 far = smoothstep(vec2(0.0), vec2(soft.x, max(soft.y, uFloor * uAspect)), 1.0 - uv);
+  return near.x * near.y * far.x * far.y;
 }
 
 vec2 dolly(vec2 q, float amount) {
@@ -202,6 +207,7 @@ export class PhotoShot {
         uDepth: { value: empty },
         uHasInk: { value: 0 },
         uFeather: { value: 0.004 },
+        uFloor: { value: 0 },
         uSpan: { value: new THREE.Vector2(1, 1) },
         uFocus: { value: new THREE.Vector2(0.5, 0.5) },
         uPush: { value: 0 },
@@ -268,7 +274,8 @@ export class PhotoShot {
     (u.uSpan!.value as THREE.Vector2).set(span.x, span.y);
     (u.uFocus!.value as THREE.Vector2).set(hold(state.focusX, span.x), hold(state.focusY, span.y, state.bleed));
     u.uPush!.value = state.push;
-    u.uFeather!.value = span.x > 1.001 || span.y > 1.001 || state.bleed > 0 ? 0.07 : 0.004;
+    u.uFeather!.value = span.x > 1.001 || span.y > 1.001 ? 0.07 : 0.004;
+    u.uFloor!.value = state.bleed > 0 ? 0.07 : 0;
     (u.uPointer!.value as THREE.Vector2).set(-pointer.x * 0.012 * span.x, pointer.y * 0.008 * span.y);
     u.uSketch!.value = state.sketch;
     u.uReveal!.value = state.reveal;

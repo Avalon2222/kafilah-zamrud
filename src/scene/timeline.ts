@@ -112,14 +112,14 @@ export function compose(p: number, view: number, intro: number): Layer[] {
 
   if (p >= acts.haram[0]) {
     const move = smooth(span(p, acts.haram[0], 0.99));
-    // Di layar tegak foto berhenti di atas teks penutup, jadi Ka'bah tetap terlihat utuh.
+    // Foto berhenti di atas teks penutup, jadi Ka'bah tetap terlihat utuh di layar tegak maupun lebar.
     const state: PhotoState = {
       ...base,
       focusX: tall ? lerp(0.5, 0.555, move) : 0.5,
-      focusY: tall ? lerp(0.4, 0.86, move) : lerp(0.2, 0.775, move),
+      focusY: tall ? lerp(0.4, 0.86, move) : lerp(0.2, 0.82, move),
       zoom: tall ? lerp(1, 1.5, move) : lerp(1.0, 1.05, move),
       push: 0.1,
-      bleed: tall ? 0.3 : 0,
+      bleed: tall ? 0.3 : 0.12,
       flash: 1 - smooth(span(p, acts.haram[0], 0.956)),
     };
     layers.push({ kind: "photo", key: "haram", state });
