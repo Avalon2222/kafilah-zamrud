@@ -174,7 +174,17 @@ test("membandingkan paket tidak memunculkan kartu biaya", () => {
   assert.equal(thaif.card, undefined);
   assert.match(thaif.text, /Umrah Reguler/);
   assert.match(thaif.text, /Umrah Plus Thaif/);
-  assert.equal(ask("reguler atau zamrud untuk 2 orang, berapa?").card, undefined);
+  const both = ask("reguler atau zamrud untuk 2 orang, berapa?");
+  assert.equal(both.card, undefined);
+  assert.match(both.text, /Rp31\.900\.000[\s\S]*Rp41\.500\.000[\s\S]*untuk 2 jemaah/);
+  // Sesudah itu cukup menyebut paketnya.
+  const picked = localAnswer(user("reguler atau zamrud untuk 2 orang, berapa?", "zamrud"), "id", today);
+  assert.equal(picked.card?.headline, "Rp83.000.000");
+  assert.equal(localAnswer(user("untuk 3 orang berapa?", "yang reguler aja"), "id", today).card?.headline, "Rp95.700.000");
+  assert.equal(localAnswer(user("reguler untuk 2 orang berapa?", "kalau zamrud?"), "id", today).card?.headline, "Rp83.000.000");
+  // Menyebut paket tanpa pernah meminta hitungan hanya menampilkan ringkasannya.
+  assert.equal(localAnswer(user("halo", "zamrud"), "id", today).card, undefined);
+  assert.equal(localAnswer(user("reguler untuk 2 orang berapa?", "zamrud hotelnya di mana?"), "id", today).card, undefined);
   assert.equal(ask("mending zamrud atau yang lain ya untuk 2 orang?").card, undefined);
   // Paket yang ditimbang tidak terbawa ke pertanyaan berikutnya.
   const next = localAnswer(user("bedanya plus thaif sama reguler apa ya?", "untuk 2 orang berapa?"), "id", today);
@@ -187,6 +197,20 @@ test("membandingkan paket tidak memunculkan kartu biaya", () => {
   const viaModel = readModelReply(model("Umrah Plus Thaif (id thaif) 12 hari, Umrah Reguler [reguler] 9 hari."), user("bedanya plus thaif sama reguler apa ya?"), "id", today);
   assert.equal(viaModel?.text, "Umrah Plus Thaif 12 hari, Umrah Reguler 9 hari.");
   assert.equal(viaModel?.card, undefined);
+  // Pengantar yang mengumumkan rincian tanpa isinya diganti jawaban mesin.
+  const empty = readModelReply(model("Berikut rincian biaya untuk paket Reguler, kamar berdua per orang."), user("mending reguler ya, biayanya gimana?"), "id", today);
+  assert.match(empty?.text ?? "", /Rp31\.900\.000/);
+});
+
+test("syarat dan batas waktu tidak dijawab dengan daftar jadwal", () => {
+  const docs = localAnswer(user("What documents do I need, and how long before departure should I register?"), "en", today);
+  assert.equal(docs.section, "persiapan");
+  assert.match(docs.text, /passport/i);
+  assert.match(docs.text, /30 days before departure/);
+  assert.match(ask("paling lambat daftar kapan?").text, /30 hari sebelum berangkat/);
+  // Pertanyaan jadwal biasa tetap dijawab dengan jadwal.
+  assert.equal(ask("kapan keberangkatan bulan maret?").section, "jadwal");
+  assert.match(ask("kapan keberangkatan bulan maret?").text, /Mar 2027/);
 });
 
 test("cicilan ditulis mesin di kartu, pengantar model yang salah kamar diganti", () => {

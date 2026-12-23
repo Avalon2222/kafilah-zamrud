@@ -4,9 +4,9 @@ import { findBooking } from "../../data/tracker.ts";
 import { monthName, rupiah, rupiahShort, todayJakarta } from "../format.ts";
 import { readCode } from "../track.ts";
 import type { Lang } from "../types.ts";
-import { asksPlan, budgetLines, compares, costCard, departureLines, has, isReady, priceList, readAddons, readBrief, readFrom, trackCard } from "./plan.ts";
+import { asksPlan, budgetLines, compares, costCard, departureLines, has, isReady, packsNamed, priceList, readAddons, readBrief, readFrom, trackCard } from "./plan.ts";
 import type { Brief, Card } from "./plan.ts";
-import { conceptReply, personalNote, quickReply, rulingReply } from "./quick.ts";
+import { conceptReply, packSummary, personalNote, quickReply, rulingReply } from "./quick.ts";
 import type { Reply } from "./quick.ts";
 
 export type Turn = { role: "user" | "assistant"; text: string };
@@ -22,6 +22,8 @@ const costWords = "biaya|harga|total|hitung|hitungkan|estimasi|tarif|berapaan|co
 /** "Berapa" baru dianggap soal biaya kalau bukan berapa lama, berapa hari, berapa kursi, dan sejenisnya. */
 const howMany = "berapa (lama|hari|malam|orang|kursi|jam|tahun|bulan|kali|jauh|meter|km)|masa tunggu";
 const pricey = (text: string) => has(text, costWords) || (has(text, "berapa|brp") && !has(text, howMany));
+/** Pertanyaan soal syarat dan batas waktu, yang menyebut "berangkat" tetapi tidak meminta daftar jadwal. */
+const notSchedule = "manasik|visa|pelunasan|buka|tutup|ditutup|masa tunggu|batal|cancel|dokumen|documents?|syarat|persyaratan|requirements?|paspor|passport|vaksin|vaccin\\w*|paling lambat|batas (akhir|waktu|pendaftaran)|deadline|closes?|sebelum (berangkat|keberangkatan)|before (departure|leaving|we leave|i leave|the trip)|in advance";
 const otherWords = "termasuk|include[sd]?|fasilitas|dokumen|syarat|paspor|visa|cicil|cicilan|dp|uang muka|batal|refund|masa tunggu|porsi|hotel|jarak|manasik|izin";
 
 /** Kalimat pengantar kartu biaya. */
@@ -88,7 +90,7 @@ export function engineAnswer(turns: Turn[], lang: Lang, today: string = todayJak
   const fromSurabaya = from === "SUB" && has(text, "berangkat|terbang|depart|departing|leave|leaving|fly|from");
   // Menyebut jumlah jemaah atau kamar beserta bulan berangkat berarti minta hitungan, bukan daftar jadwal.
   const quoteLike = (fresh.pilgrims !== undefined || fresh.room !== undefined) && isReady(brief) && !has(text, scheduleWords);
-  if ((has(text, scheduleWords) || fresh.month || fromSurabaya) && !quoteLike && !pricey(text) && !has(text, "manasik|visa|pelunasan|buka|tutup|masa tunggu|batal|cancel")) {
+  if ((has(text, scheduleWords) || fresh.month || fromSurabaya) && !quoteLike && !pricey(text) && !has(text, notSchedule)) {
     // "Ramadhan" tanpa awal atau akhir berarti kedua paket Ramadhan.
     const ramadan = fresh.pack === "ramadhan-awal" && !has(text, "awal|early|puasa pertama");
     const filter = ramadan ? { kind: "ramadhan" as const, month: fresh.month, from } : { pack: fresh.pack, month: fresh.month, from };
@@ -107,7 +109,21 @@ export function engineAnswer(turns: Turn[], lang: Lang, today: string = todayJak
     return { section: "jadwal", text: `${lead}${id ? `Keberangkatan${scope}:` : `Departures${scope}:`}\n${lines.join("\n")}` };
   }
 
-  if (asksCost(text)) {
+  // Dua paket ditanya harganya sekaligus: ringkasan keduanya, hitungan menunggu paket yang dipilih.
+  const weighed = packsNamed(text);
+  if (weighed.length > 1 && pricey(text)) {
+    const who = fresh.pilgrims ? (id ? ` untuk ${fresh.pilgrims} jemaah` : ` for ${fresh.pilgrims} pilgrims`) : "";
+    return {
+      section: "paket",
+      text: `${weighed.map((item) => packSummary(item, lang)).join("\n")}\n${id ? `Harga di atas per orang untuk kamar berempat. Sebutkan paket yang dipilih, nanti saya hitungkan totalnya${who}.` : `These prices are per person in a quad room. Tell me which one and I will work out the total${who}.`}`,
+    };
+  }
+
+  // Jawaban singkat yang menyebut paket sesudah meminta hitungan ("zamrud", "kalau yang reguler?") juga dihitung.
+  const before = turns.filter((turn) => turn.role === "user").at(-2)?.text ?? "";
+  const picks = Boolean(fresh.pack) && !compares(text) && text.trim().split(/\s+/).length <= 6 && !has(text, `${otherWords}|${scheduleWords}`) && (asksCost(before) || (packsNamed(before).length > 1 && pricey(before)));
+
+  if (asksCost(text) || picks) {
     if (isReady(brief)) {
       const note = brief.pilgrims ? "" : id ? " Hitungan ini untuk satu jemaah; sebutkan jumlahnya kalau lebih." : " This is for one pilgrim; tell me the number if there are more.";
       return { section: "biaya", card: costCard(brief, lang, today, { month: fresh.month, from, plan: asksPlan(text) }), text: `${costIntro(lang)}${note}` };

@@ -62,7 +62,7 @@ export function addonReply(raw: string, lang: Lang): Reply | null {
   };
 }
 
-const packSummary = (id: string, lang: Lang): string => {
+export const packSummary = (id: string, lang: Lang): string => {
   const pack = findPackage(id)!;
   const ind = lang === "id";
   const nights = `${pack.nights.makkah} ${ind ? "malam Makkah" : "nights in Makkah"}, ${pack.nights.madinah} ${ind ? "malam Madinah" : "nights in Madinah"}${pack.nights.other ? `, ${pack.nights.other.nights} ${ind ? "malam" : "nights in"} ${pack.nights.other.place[lang]}` : ""}`;
@@ -125,9 +125,18 @@ export function quickReply(raw: string, lang: Lang, today: string): Reply {
     };
   }
 
+  // Batas waktu mendaftar dan melunasi, sama dengan aturan jadwal di halaman.
+  const closing = has(text, "paling lambat|batas (akhir|waktu|pendaftaran)|deadline|ditutup|closes?|sebelum (berangkat|keberangkatan)|before (departure|leaving|we leave|i leave|the trip)|in advance")
+    ? id
+      ? "Pendaftaran ditutup 30 hari sebelum berangkat karena proses visa, dan sisa biaya dilunasi paling lambat pada batas yang sama."
+      : "Registration closes 30 days before departure because of visa processing, and the balance is due by the same date."
+    : "";
+
   if (has(text, "dokumen|syarat|persyaratan|paspor|passport|vaksin|vaccin\\w*|meningitis|documents?|requirements?|bawa apa|perlengkapan|packing|koper")) {
-    return { text: faq("dokumen", lang), section: "persiapan" };
+    return { text: `${faq("dokumen", lang)}${closing ? ` ${closing}` : ""}`, section: "persiapan" };
   }
+
+  if (closing) return { text: closing, section: "jadwal" };
 
   const extras = addonReply(raw, lang);
   if (extras) return extras;

@@ -77,6 +77,8 @@ function tidy(raw: string): string {
 }
 
 const promisesCard = /kartu (biaya|rincian|lacak)|(cost|tracking|price) card/i;
+/** Kalimat yang mengumumkan rincian, padahal rinciannya tidak ikut tertulis. */
+const announces = /\b(berikut|ini|here (is|are)|below)\b[^.!?]*\b(rincian|biaya|harga|hitungan|cost|price|breakdown|quote)\b/i;
 const asksPrice = /harga|biaya|berapa|tarif|price|cost|how much/i;
 const unsure = /belum tahu|tidak tahu|belum ada informasi|don['’]t know|do not know|no information/i;
 /** Model tidak boleh memutuskan hukum ibadah. */
@@ -127,6 +129,7 @@ export function readModelReply(content: string, turns: Turn[], lang: Lang, today
     const ask = askMissing(turns, lang);
     if (promisesCard.test(text)) return ask;
     if (ask && unsure.test(text)) return ask;
+    if (announces.test(text) && amountsIn(text).length === 0) return ask ?? localAnswer(turns, lang, today);
   }
 
   // Harga layanan tambahan ada di data, jadi jawaban tanpa angka diganti daftar harganya.
