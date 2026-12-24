@@ -100,7 +100,7 @@ test("situs konsep: ditandai sebagai demo, tanpa nomor WhatsApp, izin bertanda c
   assert.match(site.licence.ppiu.id, /contoh/);
   assert.match(site.licence.pihk.id, /contoh/);
   assert.match(site.email, /\.example$/);
-  assert.match(site.studio.url, /^https:\/\/adfa-stones\.vercel\.app\/\?ref=kafilah-zamrud$/);
+  assert.match(site.studio.url, /^https:\/\/adfastones\.com\/\?ref=kafilah-zamrud$/);
 });
 
 test("bagian yang dirujuk asisten sesuai dengan bagian di halaman", () => {
