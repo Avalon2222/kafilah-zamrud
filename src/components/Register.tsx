@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { airports, seatStatus, upcoming } from "@/data/departures";
 import { packages } from "@/data/packages";
 import { fullAddress, site } from "@/data/site";
 import { listen } from "@/lib/bus";
-import { rupiah, shortDate, todayJakarta } from "@/lib/format";
+import { rupiah, shortDate } from "@/lib/format";
 import { MAX_PILGRIMS, cleanInput, quote, rooms } from "@/lib/price";
 import type { QuoteInput, Room } from "@/lib/price";
 import type { Text } from "@/lib/types";
 import { registrationMessage, whatsappUrl } from "@/lib/wa";
 import { useLang } from "./LangProvider";
+import { useToday } from "./TodayProvider";
 
 const roomNames: Record<Room, Text> = {
   quad: { id: "Berempat", en: "Quad" },
@@ -22,7 +23,7 @@ const roomNames: Record<Room, Text> = {
 export function Register() {
   const { t, lang } = useLang();
   const id = lang === "id";
-  const today = useMemo(() => todayJakarta(), []);
+  const today = useToday();
   const [input, setInput] = useState<QuoteInput>(() => cleanInput({ packageId: "reguler", pilgrims: 2 }));
   const [departureId, setDepartureId] = useState("");
   const [name, setName] = useState("");

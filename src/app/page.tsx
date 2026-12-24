@@ -10,12 +10,14 @@ import { Register } from "@/components/Register";
 import { Reveal } from "@/components/Reveal";
 import { Schedule } from "@/components/Schedule";
 import { Stats } from "@/components/Stats";
+import { TodayProvider } from "@/components/TodayProvider";
 import { Tracker } from "@/components/Tracker";
 import { Trust } from "@/components/Trust";
+import { todayJakarta } from "@/lib/format";
 
 export default function Home() {
   return (
-    <>
+    <TodayProvider built={todayJakarta()}>
       <Header />
       <main id="isi">
         <JourneyFilm />
@@ -33,6 +35,6 @@ export default function Home() {
       <Footer />
       <Chat />
       <Reveal />
-    </>
+    </TodayProvider>
   );
 }
