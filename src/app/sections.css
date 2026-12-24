@@ -251,6 +251,17 @@
   }
 }
 
+/* Layar sangat sempit: tombol menu tetap di dalam layar. */
+@media (max-width: 359px) {
+  .top-bar {
+    gap: 6px;
+  }
+
+  .top .lang button {
+    min-width: 30px;
+  }
+}
+
 /* ---------- Kerangka bagian ---------- */
 
 .section {
@@ -479,7 +490,7 @@
 
 @media (max-width: 860px) {
   .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     border-top: 0;
   }
 
@@ -1329,7 +1340,7 @@
 
 .segments {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1585,7 +1596,7 @@
 
 @media (max-width: 940px) {
   .calc {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .calc-result {
@@ -3454,5 +3465,17 @@
   .chat-open .chat-panel {
     width: calc(100vw - 24px);
     height: calc(100svh - 96px);
+  }
+}
+
+/* ---------- Kalkulator di layar sangat sempit ---------- */
+
+@media (max-width: 359px) {
+  .calc-form {
+    padding: 16px;
+  }
+
+  .segments {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

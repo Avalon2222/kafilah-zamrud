@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { airports, returnDate, seatStatus, upcoming } from "@/data/departures";
 import type { SeatStatus } from "@/data/departures";
 import { findPackage, kinds } from "@/data/packages";
 import type { PackageKind } from "@/data/packages";
 import { send } from "@/lib/bus";
-import { monthName, rupiah, shortDate, todayJakarta } from "@/lib/format";
+import { monthName, rupiah, shortDate } from "@/lib/format";
 import type { Text } from "@/lib/types";
 import { useLang } from "./LangProvider";
+import { useToday } from "./TodayProvider";
 
 const statusNames: Record<SeatStatus, Text> = {
   open: { id: "Tersedia", en: "Available" },
@@ -23,7 +24,7 @@ const filters: ("all" | PackageKind)[] = ["all", "umrah", "plus", "ramadhan", "h
 export function Schedule() {
   const { t, lang } = useLang();
   const id = lang === "id";
-  const today = useMemo(() => todayJakarta(), []);
+  const today = useToday();
   const [kind, setKind] = useState<(typeof filters)[number]>("all");
   const [from, setFrom] = useState<"all" | "CGK" | "SUB">("all");
   const [more, setMore] = useState(false);

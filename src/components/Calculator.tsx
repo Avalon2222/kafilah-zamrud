@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { airports, seatStatus, upcoming } from "@/data/departures";
 import { addonIds, addons, packages } from "@/data/packages";
 import type { AddonId } from "@/data/packages";
 import { listen, send } from "@/lib/bus";
-import { addDays, longDate, rupiah, shortDate, todayJakarta } from "@/lib/format";
+import { addDays, longDate, rupiah, shortDate } from "@/lib/format";
 import { MAX_PILGRIMS, cleanInput, inputFromQuery, queryFromInput, quote, roomSize, rooms, savingsPlan } from "@/lib/price";
 import type { QuoteInput, Room } from "@/lib/price";
 import type { Text } from "@/lib/types";
 import { useLang } from "./LangProvider";
+import { useToday } from "./TodayProvider";
 
 const roomNames: Record<Room, Text> = {
   quad: { id: "Berempat", en: "Quad" },
@@ -21,7 +22,7 @@ const roomNames: Record<Room, Text> = {
 export function Calculator() {
   const { t, lang } = useLang();
   const id = lang === "id";
-  const today = useMemo(() => todayJakarta(), []);
+  const today = useToday();
   const [input, setInput] = useState<QuoteInput>(() => cleanInput({ packageId: "reguler", pilgrims: 2 }));
   const [departureId, setDepartureId] = useState("");
   const [copied, setCopied] = useState(false);

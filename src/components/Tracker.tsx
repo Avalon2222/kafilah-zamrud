@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { findPackage } from "@/data/packages";
 import { bookingCodes, findBooking, stepNames, stepOrder } from "@/data/tracker";
 import { listen } from "@/lib/bus";
-import { longDate, rupiah, shortDate, todayJakarta } from "@/lib/format";
+import { longDate, rupiah, shortDate } from "@/lib/format";
 import { readCode, summarize } from "@/lib/track";
 import { useLang } from "./LangProvider";
+import { useToday } from "./TodayProvider";
 
 /** Lacak pendaftaran: delapan tahap dari mendaftar sampai berangkat, pembayaran, dan kelengkapan dokumen. */
 export function Tracker() {
   const { t, lang } = useLang();
   const id = lang === "id";
-  const today = useMemo(() => todayJakarta(), []);
+  const today = useToday();
   const [code, setCode] = useState(bookingCodes[0]!);
   const [draft, setDraft] = useState("");
   const [missing, setMissing] = useState("");

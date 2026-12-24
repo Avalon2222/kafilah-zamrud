@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { seatStatus, upcoming } from "@/data/departures";
 import { kinds, packages } from "@/data/packages";
 import type { Package, PackageKind, Place } from "@/data/packages";
 import { send } from "@/lib/bus";
-import { meters, rupiah, shortDate, todayJakarta } from "@/lib/format";
+import { meters, rupiah, shortDate } from "@/lib/format";
 import type { Text } from "@/lib/types";
 import { useLang } from "./LangProvider";
+import { useToday } from "./TodayProvider";
 
 const filters: ("all" | PackageKind)[] = ["all", "umrah", "plus", "ramadhan", "haji"];
 
@@ -107,7 +108,7 @@ export function Packages() {
   const [filter, setFilter] = useState<(typeof filters)[number]>("all");
   const [openId, setOpenId] = useState("reguler");
   const [day, setDay] = useState(0);
-  const today = useMemo(() => todayJakarta(), []);
+  const today = useToday();
   const shown = packages.filter((pack) => filter === "all" || pack.kind === filter);
   const open = packages.find((pack) => pack.id === openId) ?? packages[0]!;
 
