@@ -11,7 +11,7 @@ export const site = {
   since: 2009,
   /** false = situs masih berupa demo: muncul keterangan proyek konsep dan mesin pencari tidak mengindeks. */
   official: false,
-  studio: { name: "ADFA STONES", url: "https://adfa-stones.vercel.app/?ref=kafilah-zamrud" },
+  studio: { name: "ADFA STONES", url: "https://adfastones.com/?ref=kafilah-zamrud" },
   address: {
     street: "Jl. Wolter Monginsidi No. 46",
     area: "Kebayoran Baru",

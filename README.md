@@ -2,7 +2,7 @@
 
 **Scroll to depart.** Website travel umrah dan haji khusus yang perjalanannya ikut berjalan saat halaman di-scroll: garis emas di kantor pendaftaran berubah menjadi foto, kamera pindah ke bandara, pesawat lepas landas dan menembus awan, mendarat di Jeddah saat senja, lalu berakhir di depan Ka'bah. Di bawahnya ada kalkulator biaya, jadwal keberangkatan, simulasi manasik, pelacak pendaftaran, dan asisten tanya jawab yang bisa berhitung.
 
-> **Proyek konsep** rancangan [ADFA STONES](https://adfa-stones.vercel.app/?ref=kafilah-zamrud). Kafilah Zamrud adalah nama rekaan. Alamat, nomor izin, paket, harga, jadwal, jemaah, dan testimoni di dalamnya adalah data contoh untuk memperlihatkan cara kerja situsnya.
+> **Proyek konsep** rancangan [ADFA STONES](https://adfastones.com/?ref=kafilah-zamrud). Kafilah Zamrud adalah nama rekaan. Alamat, nomor izin, paket, harga, jadwal, jemaah, dan testimoni di dalamnya adalah data contoh untuk memperlihatkan cara kerja situsnya.
 
 Demo: [kafilah-zamrud.vercel.app](https://kafilah-zamrud.vercel.app)
 
