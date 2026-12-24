@@ -4,7 +4,7 @@
 
 > **Proyek konsep** rancangan [ADFA STONES](https://adfastones.com/?ref=kafilah-zamrud). Kafilah Zamrud adalah nama rekaan. Alamat, nomor izin, paket, harga, jadwal, jemaah, dan testimoni di dalamnya adalah data contoh untuk memperlihatkan cara kerja situsnya.
 
-Demo: [kafilah-zamrud.vercel.app](https://kafilah-zamrud.vercel.app)
+Demo: [kafilahzamrud.adfastones.com](https://kafilahzamrud.adfastones.com)
 
 ![Beranda](docs/screenshots/beranda.jpg)
 
