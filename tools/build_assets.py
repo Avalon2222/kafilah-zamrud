@@ -1,59 +1,25 @@
-"""Mengolah foto sumber menjadi bahan adegan: warna, gambar garis, dan peta kedalaman.
+"""Mengolah foto sumber menjadi gambar film scroll dan foto pendukung halaman.
 
-Pemakaian: python3 tools/build_assets.py <folder foto sumber> <berkas model kedalaman .onnx> <folder font>
-Hasilnya ditulis ke public/media.
+Pemakaian: python3 tools/build_assets.py <folder foto sumber> <folder font>
+Hasilnya ditulis ke public/media. Tiap adegan film punya dua potongan: lebar untuk laptop,
+tegak untuk ponsel. Tidak ada foto yang diperbesar atau dibengkokkan; fotonya hanya dipotong,
+diperkecil, dan (khusus lepas landas) dibersihkan dari tanda maskapai.
 """
+import io
 import math
 import os
 import sys
 
 import cv2
 import numpy as np
-import onnxruntime as ort
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageCms, ImageDraw, ImageFilter, ImageFont
 
-SRC, MODEL, FONTS = sys.argv[1], sys.argv[2], sys.argv[3]
+SRC, FONTS = sys.argv[1], sys.argv[2]
 OUT = os.path.join(os.path.dirname(__file__), "..", "public", "media")
-os.makedirs(OUT, exist_ok=True)
+os.makedirs(os.path.join(OUT, "film"), exist_ok=True)
 
-session = ort.InferenceSession(MODEL, providers=["CPUExecutionProvider"])
-
-
-def depth_of(rgb: np.ndarray, long_side: int = 770) -> np.ndarray:
-    """Kedalaman relatif, 1 = paling dekat."""
-    h, w = rgb.shape[:2]
-    scale = long_side / max(h, w)
-    tw, th = max(14, int(w * scale) // 14 * 14), max(14, int(h * scale) // 14 * 14)
-    x = cv2.resize(rgb, (tw, th), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
-    x = (x - np.array([0.485, 0.456, 0.406], np.float32)) / np.array([0.229, 0.224, 0.225], np.float32)
-    out = session.run(None, {"pixel_values": x.transpose(2, 0, 1)[None]})[0][0]
-    lo, hi = np.percentile(out, 0.5), np.percentile(out, 99.5)
-    return np.clip((out - lo) / (hi - lo + 1e-6), 0, 1)
-
-
-def ink_of(rgb: np.ndarray, width: int, min_len: float = 9.0) -> np.ndarray:
-    """Gambar garis dari ruas lurus pada foto, seperti sketsa perjalanan."""
-    h, w = rgb.shape[:2]
-    th = round(h * width / w)
-    small = cv2.resize(rgb, (width, th), interpolation=cv2.INTER_AREA)
-    gray = cv2.cvtColor(small, cv2.COLOR_RGB2GRAY)
-    gray = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8)).apply(gray)
-    gray = cv2.bilateralFilter(gray, 7, 40, 7)
-    detector = cv2.createLineSegmentDetector(cv2.LSD_REFINE_STD)
-    lines = detector.detect(gray)[0]
-    canvas = np.zeros((th * 2, width * 2), np.uint8)
-    if lines is not None:
-        for x0, y0, x1, y1 in lines.reshape(-1, 4):
-            length = math.hypot(x1 - x0, y1 - y0)
-            if length < min_len:
-                continue
-            tone = int(min(255, 120 + length * 2.2))
-            cv2.line(canvas, (round(x0 * 2), round(y0 * 2)), (round(x1 * 2), round(y1 * 2)), tone, 2, cv2.LINE_AA)
-    canvas = cv2.resize(canvas, (width, th), interpolation=cv2.INTER_AREA).astype(np.float32)
-    # Bidang yang garisnya terlalu rapat (kisi kayu, kerumunan) diredam supaya tidak menjadi blok putih.
-    crowd = cv2.GaussianBlur(canvas, (0, 0), width / 90) / 255.0
-    canvas *= 1.4 * (1 - 0.78 * np.clip((crowd - 0.16) / 0.3, 0, 1))
-    return np.clip(canvas, 0, 255).astype(np.uint8)
+INK = (6, 17, 13)
+SRGB = ImageCms.createProfile("sRGB")
 
 
 def save_webp(rgb: np.ndarray, name: str, quality: int = 82) -> None:
@@ -61,27 +27,25 @@ def save_webp(rgb: np.ndarray, name: str, quality: int = 82) -> None:
     print(name, rgb.shape[1], "x", rgb.shape[0], os.path.getsize(os.path.join(OUT, name)) // 1024, "KB")
 
 
-def save_gray(gray: np.ndarray, name: str, quality: int = 72) -> None:
-    Image.fromarray(gray, "L").save(os.path.join(OUT, name), "WEBP", quality=quality, method=6)
-    print(name, gray.shape[1], "x", gray.shape[0], os.path.getsize(os.path.join(OUT, name)) // 1024, "KB")
-
-
-def save_depth(depth: np.ndarray, name: str, width: int, soft: float = 4.0) -> None:
-    # Kedalaman dihaluskan supaya garis lurus pada foto tidak ikut melengkung saat kamera maju.
-    h, w = depth.shape
-    d = cv2.resize(depth, (width, round(h * width / w)), interpolation=cv2.INTER_AREA)
-    d = cv2.GaussianBlur(d, (0, 0), soft)
-    Image.fromarray((d * 255).astype(np.uint8), "L").save(os.path.join(OUT, name), "PNG")
-    print(name, d.shape[1], "x", d.shape[0], os.path.getsize(os.path.join(OUT, name)) // 1024, "KB")
-
-
 def load(name: str) -> np.ndarray:
-    return np.asarray(Image.open(os.path.join(SRC, name)).convert("RGB"))
+    image = Image.open(os.path.join(SRC, name))
+    profile = image.info.get("icc_profile")
+    image = image.convert("RGB")
+    if profile:
+        # Foto dengan profil warna lain (misalnya Display P3) disamakan ke sRGB sekali di sini.
+        image = ImageCms.profileToProfile(image, ImageCms.ImageCmsProfile(io.BytesIO(profile)), SRGB, outputMode="RGB")
+    return np.asarray(image)
 
 
 def resize(rgb: np.ndarray, width: int) -> np.ndarray:
     h, w = rgb.shape[:2]
     return cv2.resize(rgb, (width, round(h * width / w)), interpolation=cv2.INTER_AREA)
+
+
+def crop(rgb: np.ndarray, left: float, top: float, right: float, bottom: float) -> np.ndarray:
+    """Potongan foto, batasnya dalam pecahan lebar dan tinggi."""
+    h, w = rgb.shape[:2]
+    return rgb[round(top * h):round(bottom * h), round(left * w):round(right * w)]
 
 
 # ---------------------------------------------------------------- lambang
@@ -165,80 +129,124 @@ def wall_sign(rgb: np.ndarray) -> np.ndarray:
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-# ---------------------------------------------------------------- adegan foto
-def photo_shot(key: str, rgb: np.ndarray, width: int, ink_width: int, depth_width: int, quality: int = 82) -> None:
-    color = resize(rgb, width)
-    save_webp(color, f"{key}.webp", quality)
-    save_gray(ink_of(rgb, ink_width), f"{key}-ink.webp")
-    save_depth(depth_of(rgb), f"{key}-depth.png", depth_width)
+# ---------------------------------------------------------------- film scroll
+def neutral_aircraft(rgb: np.ndarray) -> np.ndarray:
+    """Menghapus tanda maskapai dari foto lepas landas: nama di badan, registrasi di sayap dan roda depan, logo di ekor."""
+    im = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    h, w = im.shape[:2]
+    assert (w, h) == (3600, 2400), "koordinat di bawah dibuat untuk foto lepas landas 3600 x 2400"
+    res = im.copy()
+    b, g, r = [im[:, :, i].astype(np.int16) for i in range(3)]
+    lum = 0.114 * b + 0.587 * g + 0.299 * r
+    yy, xx = np.mgrid[0:h, 0:w]
+
+    def feather(mask: np.ndarray, sigma: float) -> np.ndarray:
+        return cv2.GaussianBlur(mask.astype(np.float32), (0, 0), sigma)[..., None]
+
+    # Nama maskapai di tepi atas badan pesawat.
+    edge = 896 + 0.669 * (xx - 1672)
+    band = (xx > 1664) & (xx < 1962) & (yy > edge - 6) & (yy < edge + 14)
+    mask = cv2.dilate((band & (lum < 168)).astype(np.uint8) * 255, np.ones((5, 5), np.uint8))
+    res = cv2.inpaint(res, mask, 5, cv2.INPAINT_TELEA)
+
+    # Registrasi di bawah sayap: hurufnya diganti warna permukaan sayap di sekitarnya.
+    x0, x1, y0, y1 = 2600, 2900, 900, 1100
+    patch = res[y0:y1, x0:x1]
+    around = cv2.medianBlur(patch, 41)
+    pl = lum[y0:y1, x0:x1]
+    around_l = cv2.medianBlur(np.clip(pl, 0, 255).astype(np.uint8), 41).astype(np.int16)
+    px, py = xx[y0:y1, x0:x1], yy[y0:y1, x0:x1]
+    band = (px > 2654) & (px < 2829) & (py > 1005.5 - 0.262 * (px - 2640)) & (py < 1024 - 0.2 * (px - 2659))
+    glyph = (band & ((around_l - pl) > 9)).astype(np.uint8)
+    glyph = cv2.dilate(glyph, np.ones((3, 3), np.uint8)) & band.astype(np.uint8)
+    a = feather(glyph, 1.1)
+    res[y0:y1, x0:x1] = (patch * (1 - a) + around * a).astype(np.uint8)
+
+    # Angka registrasi di pintu roda depan.
+    x0, x1, y0, y1 = 1516, 1536, 1050, 1074
+    patch = res[y0:y1, x0:x1].astype(np.float32)
+    door = np.median(patch.reshape(-1, 3), axis=0)
+    digit = (patch.mean(axis=2) < door.mean() - 22).astype(np.uint8)
+    a = feather(cv2.dilate(digit, np.ones((3, 3), np.uint8)), 0.9)
+    res[y0:y1, x0:x1] = (patch * (1 - a) + door * a).astype(np.uint8)
+
+    # Logo di ekor: tiap kolom diisi warna sirip tepat di bawah logo.
+    x0, x1, y0, y1 = 2190, 2245, 1200, 1300
+    pr, pg, pb = r[y0:y1, x0:x1], g[y0:y1, x0:x1], b[y0:y1, x0:x1]
+    red = ((pr - pg > 22) & (pr - pb > 14)).astype(np.uint8)
+    red = cv2.dilate(cv2.morphologyEx(red, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)), np.ones((3, 3), np.uint8))
+    patch = res[y0:y1, x0:x1].astype(np.float32)
+    fill = patch.copy()
+    for cx in range(x1 - x0):
+        rows = np.nonzero(red[:, cx])[0]
+        if len(rows) == 0:
+            continue
+        low = rows.max()
+        fill[rows.min():low + 1, cx] = patch[min(low + 3, y1 - y0 - 1):min(low + 8, y1 - y0), cx].mean(axis=0)
+    fill = cv2.GaussianBlur(fill, (0, 0), 1.2)
+    a = feather(red, 1.0)
+    res[y0:y1, x0:x1] = (patch * (1 - a) + fill * a).astype(np.uint8)
+    return cv2.cvtColor(res, cv2.COLOR_BGR2RGB)
+
+
+def into_ink(rgb: np.ndarray, extra: float, fade: float) -> np.ndarray:
+    """Menambah ruang gelap di bawah foto, dengan bagian bawah foto melebur ke sana. Tempat teks penutup."""
+    h, w = rgb.shape[:2]
+    out = np.empty((h + round(extra * h), w, 3), np.float32)
+    out[:] = INK
+    ramp = np.clip((np.arange(h, dtype=np.float32) - h * (1 - fade)) / (h * fade), 0, 1)
+    ramp = (ramp * ramp * (3 - 2 * ramp))[:, None, None]
+    out[:h] = rgb * (1 - ramp) + np.array(INK, np.float32) * ramp
+    return out.astype(np.uint8)
 
 
 office = wall_sign(load("office.jpg"))
-photo_shot("kantor", office, 2880, 1600, 512)
+save_webp(resize(office, 2880), "kantor.webp", 82)
 save_webp(resize(office, 1280), "kantor-sm.webp", 78)
+save_webp(resize(load("airport.jpg"), 2880), "bandara.webp", 82)
 
-photo_shot("bandara", load("airport.jpg"), 2880, 1600, 512)
+# Lebar 2880 px untuk layar laptop, tegak setinggi 2160 px untuk ponsel.
+WIDE, TALL = 2880, 2160
+# Foto malam penuh detail kecil, jadi berkasnya besar; lebarnya sedikit dikurangi.
+NIGHT = 2560
 
-# Gerbang: lengkung dan pagar di depan dianggap dekat, lalu kedalaman turun perlahan ke arah
-# tengah bukaan. Tanpa lompatan di tepi lengkung, pemandangan tidak sobek saat kamera maju.
-arch = load("arch.jpg")
-arch_depth = depth_of(arch)
-save_webp(resize(arch, 2400), "gerbang.webp", 82)
-save_gray(ink_of(arch, 1400), "gerbang-ink.webp")
-save_webp(resize(arch, 3000), "gerbang-xl.webp", 80)
-dh, dw = arch_depth.shape
-near = (arch_depth > 0.42).astype(np.uint8)
-near = cv2.morphologyEx(near, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
-near_big = cv2.resize(near, (1200, 1500), interpolation=cv2.INTER_NEAREST)
-small = resize(arch, 1200)
-grab = np.where(near_big > 0, cv2.GC_PR_FGD, cv2.GC_PR_BGD).astype(np.uint8)
-sure_fg = cv2.erode(near_big, np.ones((31, 31), np.uint8))
-sure_bg = cv2.erode(1 - near_big, np.ones((31, 31), np.uint8))
-grab[sure_fg > 0] = cv2.GC_FGD
-grab[sure_bg > 0] = cv2.GC_BGD
-bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
-cv2.grabCut(cv2.cvtColor(small, cv2.COLOR_RGB2BGR), grab, None, bgd, fgd, 4, cv2.GC_INIT_WITH_MASK)
-hard = np.where((grab == cv2.GC_FGD) | (grab == cv2.GC_PR_FGD), 1, 0).astype(np.uint8)
-hard = cv2.morphologyEx(hard, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
-count, labels, stats, _ = cv2.connectedComponentsWithStats(hard)
-for index in range(1, count):
-    if stats[index, cv2.CC_STAT_AREA] < 0.01 * hard.size:
-        hard[labels == index] = 0
-# Hiasan pagar yang menjorok ke depan Ka'bah tidak dihitung dekat, supaya Ka'bah tidak ikut tertarik.
-hard = cv2.morphologyEx(hard, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (97, 97)))
-inward = cv2.distanceTransform(1 - hard, cv2.DIST_L2, 5)
-# Tepi lengkung dan sedikit langit di dalamnya ikut bergerak utuh, jadi lengkungnya tetap kaku.
-inward = np.maximum(inward - 0.012 * hard.shape[1], 0.0)
-gate_depth = (1.0 - np.clip(inward / (0.22 * hard.shape[1]), 0.0, 1.0)) ** 2
-save_depth(gate_depth.astype(np.float32), "gerbang-depth.png", 640, soft=2.2)
 
-haram = load("haram-tall.jpg")
-save_webp(resize(haram, 2000), "haram.webp", 80)
-save_depth(depth_of(haram), "haram-depth.png", 384)
+def tall(rgb: np.ndarray, height: int = TALL) -> np.ndarray:
+    h, w = rgb.shape[:2]
+    return cv2.resize(rgb, (round(w * height / h), height), interpolation=cv2.INTER_AREA)
 
-# Tekstur awan yang bisa diulang tanpa sambungan: derau dengan spektrum 1/f.
-rng = np.random.default_rng(7)
-size = 512
-fy = np.fft.fftfreq(size)[:, None]
-fx = np.fft.fftfreq(size)[None, :]
-freq = np.sqrt(fx * fx + fy * fy)
-freq[0, 0] = 1
-channels = []
-for beta in (3.1, 2.2, 1.5):
-    spectrum = np.fft.fft2(rng.standard_normal((size, size))) / freq ** (beta / 2)
-    spectrum[0, 0] = 0
-    field = np.real(np.fft.ifft2(spectrum))
-    lo, hi = np.percentile(field, 1), np.percentile(field, 99)
-    channels.append(np.clip((field - lo) / (hi - lo), 0, 1))
-noise = (np.stack(channels, -1) * 255).astype(np.uint8)
-save_webp(noise, "awan.webp", 78)
 
-# Foto pendukung untuk bagian halaman di bawah adegan.
+# Foto lepas landas dibalik kiri-kanan supaya pesawat berada di sisi kiri, jauh dari panel penerbangan.
+save_webp(resize(np.ascontiguousarray(neutral_aircraft(load("takeoff.jpg"))[:, ::-1]), WIDE), "film/lepas-lebar.webp", 80)
+save_webp(tall(load("takeoff-tall.jpg")), "film/lepas-tegak.webp", 80)
+save_webp(resize(load("cloud.jpg"), WIDE), "film/awan-lebar.webp", 80)
+save_webp(tall(load("cloud-tall.jpg")), "film/awan-tegak.webp", 80)
+save_webp(resize(load("dusk.jpg"), WIDE), "film/senja-lebar.webp", 82)
+save_webp(tall(load("dusk-tall.jpg")), "film/senja-tegak.webp", 80)
+save_webp(resize(load("landing.jpg"), WIDE), "film/darat-lebar.webp", 80)
+save_webp(tall(load("landing-tall.jpg")), "film/darat-tegak.webp", 80)
+
+night = load("makkah-night.jpg")
+save_webp(resize(crop(night, 0, 0.06, 1, 0.84), NIGHT), "film/makkah-lebar.webp", 76)
+save_webp(tall(night), "film/makkah-tegak.webp", 76)
+
+# Lengkung: di layar lebar kamera turun dari puncak lengkung ke Ka'bah, jadi potongannya tinggi.
+gate = load("arch2.jpg")
+save_webp(resize(crop(gate, 0, 0.155, 1, 0.92), NIGHT), "film/gerbang-lebar.webp", 80)
+save_webp(tall(gate, 2560), "film/gerbang-tegak.webp", 80)
+
+tawaf = load("haram-night.jpg")
+# Foto penutup dibuka dari jarak dekat lalu mundur, jadi disimpan lebih besar supaya tetap tajam.
+save_webp(resize(tawaf, 3200), "film/kabah-lebar.webp", 74)
+save_webp(into_ink(tall(crop(tawaf, 0.31, 0, 0.675, 1)), 0.2, 0.3), "film/kabah-tegak.webp", 78)
+
+# Foto pendukung untuk bagian halaman di bawah film.
 save_webp(resize(load("nabawi.jpg"), 1200), "madinah.webp", 78)
-save_webp(resize(load("haram-night.jpg"), 1000), "malam.webp", 74)
+save_webp(resize(tawaf, 1000), "malam.webp", 74)
 save_webp(resize(load("haram-dusk.jpg"), 1000), "pelataran.webp", 74)
 save_webp(resize(load("walk.jpg"), 800), "serambi.webp", 76)
 
+arch = load("arch.jpg")
 # Gambar pratinjau saat tautan dibagikan (1200 x 630): nama di kiri, gerbang dan Ka'bah di kanan.
 og = Image.new("RGB", (1200, 630), (6, 17, 13))
 view = Image.fromarray(resize(arch, 760)).crop((0, 190, 760, 820))

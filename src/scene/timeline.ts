@@ -1,6 +1,3 @@
-import type { FlightState } from "./flight.ts";
-import type { PhotoState } from "./photo.ts";
-
 export const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 export const span = (p: number, a: number, b: number) => clamp01((p - a) / (b - a));
 export const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -8,130 +5,241 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Muncul di a sampai b, bertahan, lalu hilang di c sampai d. */
 export const band = (p: number, a: number, b: number, c: number, d: number) => Math.min(smooth(span(p, a, b)), 1 - smooth(span(p, c, d)));
 
-export type PhotoKey = "kantor" | "bandara" | "gerbang" | "haram";
+type Keys = readonly (readonly [number, number])[];
 
-export type Layer =
-  | { kind: "photo"; key: PhotoKey; state: PhotoState; /** Bagian layar yang digambar, dari kiri (0) ke kanan (1). */ clip?: [number, number] }
-  | { kind: "flight"; state: FlightState };
+/** Nilai di antara titik kunci [posisi, nilai], dengan peralihan yang halus. */
+export function keyed(u: number, keys: Keys): number {
+  if (u <= keys[0]![0]) return keys[0]![1];
+  for (let i = 1; i < keys.length; i++) {
+    const [u1, v1] = keys[i]!;
+    if (u <= u1) {
+      const [u0, v0] = keys[i - 1]!;
+      return lerp(v0, v1, smooth((u - u0) / (u1 - u0 || 1)));
+    }
+  }
+  return keys[keys.length - 1]![1];
+}
 
-/** Batas tiap babak pada posisi scroll 0..1. */
-export const acts = {
-  kantor: [0, 0.2] as const,
-  wipe: [0.15, 0.2] as const,
-  bandara: [0.15, 0.345] as const,
-  terbang: [0.335, 0.776] as const,
-  gerbang: [0.776, 0.925] as const,
-  haram: [0.925, 1] as const,
+export type ShotKey = "kantor" | "bandara" | "lepas" | "awan" | "senja" | "darat" | "makkah" | "gerbang" | "kabah";
+
+export type ShotState = {
+  /** Titik foto yang berada di tengah layar (u dari kiri, v dari atas). */
+  focusX: number;
+  focusY: number;
+  /** 1 = foto pas menutup layar. Selalu 1 atau lebih: foto tidak pernah mengecil di dalam layar. */
+  zoom: number;
+  /** 0..1, dipakai saat dua foto melebur. */
+  alpha: number;
+  /** 0..1, layar memutih: cahaya jendela atau awan yang ditembus pesawat. */
+  white: number;
+  /** 1 = terang penuh, 0 = gelap. Dipakai saat hari berganti malam. */
+  dim: number;
 };
 
-/** Titik di sepanjang penerbangan (0..1) untuk posisi scroll tertentu. */
-export const flightAt = (p: number) => span(p, acts.terbang[0], 0.772);
+export type Layer = { key: ShotKey; state: ShotState; /** Bagian layar yang digambar, dari kiri (0) ke kanan (1). */ clip?: [number, number] };
 
-/** Babak yang sedang berlangsung, 0 sampai 4. */
+export const order: readonly ShotKey[] = ["kantor", "bandara", "lepas", "awan", "senja", "darat", "makkah", "gerbang", "kabah"];
+
+/**
+ * Rentang tiap foto pada posisi scroll 0..1. Dua foto bertetangga bertumpuk selama perpindahan,
+ * dan tidak pernah ada tiga foto sekaligus.
+ */
+export const shots: Record<ShotKey, readonly [number, number]> = {
+  kantor: [0, 0.184],
+  bandara: [0.138, 0.313],
+  lepas: [0.276, 0.428],
+  awan: [0.391, 0.538],
+  senja: [0.497, 0.639],
+  darat: [0.603, 0.75],
+  makkah: [0.713, 0.855],
+  gerbang: [0.82, 0.966],
+  kabah: [0.93, 1],
+};
+
+/** Kartu naik pesawat menyapu layar dari kanan ke kiri dan membawa foto bandara di belakangnya. */
+export const wipe = [0.138, 0.184] as const;
+
+/** Penerbangan berlangsung dari foto lepas landas sampai roda menyentuh landasan. */
+export const flight = [0.294, 0.713] as const;
+export const flightAt = (p: number) => span(p, flight[0], flight[1]);
+
+/** Babak yang sedang berlangsung, 0 sampai 4: daftar, bandara, terbang, mendarat, Makkah. */
 export function actAt(p: number): number {
-  if (p < 0.175) return 0;
-  if (p < 0.34) return 1;
-  if (p < 0.655) return 2;
-  if (p < acts.gerbang[0]) return 3;
+  if (p < 0.161) return 0;
+  if (p < flight[0]) return 1;
+  if (p < 0.621) return 2;
+  if (p < 0.731) return 3;
   return 4;
 }
 
-const base: PhotoState = { focusX: 0.5, focusY: 0.5, zoom: 1, push: 0, sketch: 1, reveal: 1, originX: 0.5, originY: 0.5, flash: 0, dim: 1, bleed: 0 };
+/** Rentang saat sebuah foto tampil sendirian: setelah leburan masuk selesai sampai leburan keluar mulai. */
+export function solo(key: ShotKey): readonly [number, number] {
+  const index = order.indexOf(key);
+  const from = index > 0 ? shots[order[index - 1]!][1] : 0;
+  const to = index < order.length - 1 ? shots[order[index + 1]!][0] : 1;
+  return [from, to];
+}
 
-const ASPECT = { gerbang: 2400 / 2999, haram: 2000 / 3000 };
+/**
+ * Pita tampil untuk keterangan di atas sebuah foto: muncul setelah fotonya utuh dan hilang
+ * tepat saat foto berikutnya mulai masuk. Bentuknya sama dengan atribut data-band.
+ */
+export function caption(key: ShotKey): string {
+  const [from, to] = solo(key);
+  return [from + 0.01, from + 0.027, to - 0.012, to + 0.004].map((value) => value.toFixed(3)).join(",");
+}
+
+const [takeoff, cruise, dusk, landing] = [solo("lepas"), solo("awan"), solo("senja"), solo("darat")];
+const flownKeys: Keys = [[flight[0], 0], [takeoff[0], 0.002], [takeoff[1], 0.012], [cruise[0], 0.2], [cruise[1], 0.6], [dusk[0], 0.93], [dusk[1], 0.968], [landing[0], 0.994], [flight[1], 1]];
+const altitudeKeys: Keys = [[flight[0], 0], [takeoff[0], 1500], [takeoff[1], 9000], [cruise[0], 38000], [cruise[1], 38000], [dusk[0], 34000], [dusk[1], 16000], [landing[0], 2400], [landing[1] - 0.012, 300], [flight[1], 0]];
+const speedKeys: Keys = [[flight[0], 250], [takeoff[0], 330], [takeoff[1], 520], [cruise[0], 890], [cruise[1], 890], [dusk[0], 870], [dusk[1], 640], [landing[0], 300], [landing[1] - 0.012, 260], [flight[1], 240]];
+
+/**
+ * Angka panel penerbangan mengikuti fotonya: baru lepas landas, menjelajah di atas awan, turun saat
+ * senja menjelang Jeddah, lalu mendarat. Sebagian besar jarak ditempuh saat foto berganti, seperti
+ * waktu yang dipercepat. `flown` adalah bagian jarak yang sudah ditempuh (0..1), ketinggian dalam kaki,
+ * kecepatan dalam km/jam.
+ */
+export function flightLog(p: number): { flown: number; altitude: number; speed: number } {
+  return { flown: keyed(p, flownKeys), altitude: keyed(p, altitudeKeys), speed: keyed(p, speedKeys) };
+}
+
+/** Titik-titik penting adegan gerbang: talbiyah tampil selama langit malam masih memenuhi lengkung. */
+export const gate = {
+  talbiyah: [0.838, 0.85, 0.873, 0.884],
+  tilt: [0.862, 0.91],
+  through: 0.91,
+} as const;
+
+/** Lebar dibagi tinggi foto lepas landas versi layar lebar, dipakai untuk menaruh pesawat di kiri layar. */
+const LEPAS_WIDE = 1.5;
+
+type Move = { x: [number, number]; y: [number, number]; z: [number, number] };
+
+/**
+ * Gerak kamera tiap foto: geser dan maju pelan, seperti kamera di atas rel. Layar lebar dan
+ * layar tegak memakai potongan foto yang berbeda, jadi titik fokusnya juga berbeda.
+ */
+const moves: Record<Exclude<ShotKey, "gerbang" | "kabah">, { wide: Move; tall: Move }> = {
+  kantor: {
+    wide: { x: [0.532, 0.532], y: [0.56, 0.53], z: [1, 1.16] },
+    tall: { x: [0.51, 0.55], y: [0.56, 0.56], z: [1, 1.06] },
+  },
+  bandara: {
+    wide: { x: [0.5, 0.5], y: [0.56, 0.44], z: [1, 1.3] },
+    tall: { x: [0.47, 0.5], y: [0.56, 0.5], z: [1, 1.26] },
+  },
+  lepas: {
+    wide: { x: [0.5, 0.5], y: [0.58, 0.55], z: [1.16, 1.1] },
+    tall: { x: [0.48, 0.48], y: [0.6, 0.52], z: [1.1, 1] },
+  },
+  awan: {
+    wide: { x: [0.5, 0.56], y: [0.52, 0.46], z: [1.05, 1.12] },
+    tall: { x: [0.62, 0.5], y: [0.44, 0.54], z: [1.05, 1.12] },
+  },
+  senja: {
+    wide: { x: [0.5, 0.5], y: [0.4, 0.58], z: [1.1, 1.1] },
+    tall: { x: [0.4, 0.52], y: [0.44, 0.56], z: [1.1, 1.16] },
+  },
+  darat: {
+    wide: { x: [0.52, 0.56], y: [0.46, 0.56], z: [1.06, 1.14] },
+    tall: { x: [0.5, 0.5], y: [0.34, 0.46], z: [1.12, 1.2] },
+  },
+  makkah: {
+    wide: { x: [0.5, 0.5], y: [0.3, 0.68], z: [1.04, 1.04] },
+    tall: { x: [0.6, 0.52], y: [0.4, 0.6], z: [1.16, 1.2] },
+  },
+};
+
+const still: ShotState = { focusX: 0.5, focusY: 0.5, zoom: 1, alpha: 1, white: 0, dim: 1 };
+
+/** Naik dari a ke puncak di m, lalu turun lagi sampai b. */
+const swell = (p: number, a: number, m: number, b: number) => (p < m ? smooth(span(p, a, m)) : 1 - smooth(span(p, m, b)));
 
 /**
  * Menyusun gambar untuk satu posisi scroll. `view` adalah lebar dibagi tinggi layar,
- * `intro` berjalan 0..1 setelah adegan pertama siap supaya garis emas tergambar sendiri.
+ * `intro` berjalan 0..1 setelah foto pertama siap supaya pembuka terasa hidup.
  */
 export function compose(p: number, view: number, intro: number): Layer[] {
   const tall = view < 0.8;
   const layers: Layer[] = [];
 
-  if (p < acts.kantor[1]) {
-    const move = smooth(span(p, 0, acts.kantor[1]));
-    const state: PhotoState = {
-      ...base,
-      focusX: tall ? lerp(0.44, 0.555, move) : 0.532,
-      focusY: tall ? 0.56 : lerp(0.56, 0.53, move),
-      zoom: lerp(1, tall ? 1.1 : 1.16, move),
-      push: lerp(0, 0.16, move),
-      sketch: Math.max(smooth(intro), span(p, 0, 0.02)),
-      reveal: smooth(span(p, 0.028, 0.105)),
-      originX: 0.533,
-      originY: 0.45,
-    };
-    layers.push({ kind: "photo", key: "kantor", state });
-  }
+  for (let index = 0; index < order.length; index++) {
+    const key = order[index]!;
+    const [from, to] = shots[key];
+    const last = index === order.length - 1;
+    if (p < from || (last ? p > to : p >= to)) continue;
 
-  if (p >= acts.bandara[0] && p < acts.bandara[1]) {
-    const edge = 1 - smooth(span(p, acts.wipe[0], acts.wipe[1]));
-    const move = smooth(span(p, 0.2, acts.bandara[1]));
-    const state: PhotoState = {
-      ...base,
-      focusX: 0.5,
-      focusY: lerp(0.56, 0.43, move),
-      zoom: lerp(1, tall ? 1.5 : 1.85, move * move),
-      push: lerp(0, 0.2, move),
-      sketch: 1,
-      reveal: smooth(span(p, 0.19, 0.24)),
-      originX: 0.5,
-      originY: 0.45,
-      flash: smooth(span(p, 0.312, 0.343)),
-    };
-    layers.push({ kind: "photo", key: "bandara", state, ...(edge > 0 ? { clip: [edge, 1] as [number, number] } : {}) });
-  }
+    const state: ShotState = { ...still };
+    // Foto melebur masuk selama bertumpuk dengan foto sebelumnya. Bandara masuk lewat sapuan kartu.
+    const before = index > 0 ? shots[order[index - 1]!][1] : from;
+    if (index > 1) state.alpha = smooth(span(p, from, before));
 
-  if (p >= acts.terbang[0] && p < acts.terbang[1]) {
-    layers.push({
-      kind: "flight",
-      state: { u: flightAt(p), flash: 1 - smooth(span(p, acts.terbang[0], 0.368)), dim: 1 - smooth(span(p, 0.762, acts.terbang[1])) },
-    });
-  }
+    if (key === "gerbang") {
+      // Langit malam di dalam lengkung, lalu kamera turun sampai Ka'bah berada di tengah dan berhenti di sana.
+      const down = smooth(span(p, gate.tilt[0], gate.tilt[1]));
+      const through = smooth(span(p, gate.through, to));
+      state.focusX = tall ? lerp(0.5, 0.48, through) : 0.485;
+      state.focusY = tall ? lerp(lerp(0.5, 0.6, down), 0.7, through) : lerp(0.36, 0.735, down);
+      state.zoom = tall ? lerp(lerp(1, 1.12, down), 1.5, through) : 1;
+    } else if (key === "kabah") {
+      // Ka'bah muncul sebesar dan di titik yang sama dengan yang terlihat dari lengkung,
+      // lalu kamera mundur sampai seluruh pelataran dan jemaah yang tawaf terlihat.
+      const open = smooth(span(p, from + 0.01, 1));
+      state.focusX = tall ? 0.5 : lerp(0.493, 0.5, open);
+      state.focusY = tall ? lerp(0.405, 0.57, open) : lerp(0.522, 0.66, open);
+      state.zoom = tall ? lerp(1.36, 1, open) : lerp(1.75, 1, open);
+    } else {
+      const move = tall ? moves[key].tall : moves[key].wide;
+      const t = span(p, from, to);
+      state.focusX = lerp(move.x[0], move.x[1], t);
+      state.focusY = lerp(move.y[0], move.y[1], t);
+      state.zoom = lerp(move.z[0], move.z[1], t);
+    }
 
-  if (p >= acts.gerbang[0] && p < acts.gerbang[1]) {
-    const move = smooth(span(p, 0.818, 0.92));
-    // Gerbang tampil utuh sebagai portal di tengah gelap, lalu kamera maju melewati lengkungnya.
-    const whole = ASPECT.gerbang / view / 1.06;
-    const start = tall ? 0.84 : Math.min(1, whole);
-    const state: PhotoState = {
-      ...base,
-      focusX: 0.47,
-      focusY: lerp(0.5, tall ? 0.57 : 0.6, move),
-      zoom: lerp(start, tall ? 1.3 : 1.1, move),
-      push: lerp(0, 0.42, move),
-      sketch: smooth(span(p, acts.gerbang[0], 0.798)),
-      reveal: smooth(span(p, 0.796, 0.845)),
-      originX: 0.46,
-      originY: 0.43,
-      dim: smooth(span(p, acts.gerbang[0] - 0.002, 0.782)),
-      flash: smooth(span(p, 0.893, acts.gerbang[1])),
-    };
-    layers.push({ kind: "photo", key: "gerbang", state });
-  }
+    if (key === "lepas" && !tall) {
+      // Pesawat berada di kiri layar supaya panel penerbangan dan keterangan di kanan tidak menutupinya.
+      const shown = Math.min(1, view / LEPAS_WIDE) / state.zoom;
+      state.focusX = Math.max(0.105, 0.62 - 0.57 * shown) + shown / 2;
+    }
 
-  if (p >= acts.haram[0]) {
-    const move = smooth(span(p, acts.haram[0], 0.99));
-    // Foto berhenti di atas teks penutup, jadi Ka'bah tetap terlihat utuh di layar tegak maupun lebar.
-    const state: PhotoState = {
-      ...base,
-      focusX: tall ? lerp(0.5, 0.555, move) : 0.5,
-      focusY: tall ? lerp(0.4, 0.86, move) : lerp(0.2, 0.82, move),
-      zoom: tall ? lerp(1, 1.5, move) : lerp(1.0, 1.05, move),
-      push: 0.1,
-      bleed: tall ? 0.3 : 0.12,
-      flash: 1 - smooth(span(p, acts.haram[0], 0.956)),
-    };
-    layers.push({ kind: "photo", key: "haram", state });
+    if (key === "kantor") state.zoom += (1 - intro) * (1 - intro) * 0.07;
+    // Kamera maju ke jendela terminal; cahaya di luar memenuhi layar, lalu yang terlihat langit.
+    if (key === "bandara" || key === "lepas") state.white = 0.55 * swell(p, 0.269, 0.3, 0.337);
+    // Pesawat menembus awan.
+    if (key === "lepas" || key === "awan") state.white = Math.max(state.white, 0.8 * swell(p, 0.375, 0.41, 0.449));
+    // Matahari turun: cahaya siang berubah menjadi senja, lalu senja di landasan.
+    if (key === "awan" || key === "senja") state.white = Math.max(state.white, 0.55 * swell(p, 0.489, 0.518, 0.547));
+    if (key === "senja" || key === "darat") state.white = Math.max(state.white, 0.45 * swell(p, 0.596, 0.621, 0.648));
+    // Terang lampu pelataran saat pandangan terbuka.
+    if (key === "gerbang" || key === "kabah") state.white = Math.max(state.white, 0.34 * swell(p, 0.925, 0.948, 0.972));
+    // Senja habis di landasan Jeddah, malam sudah turun saat tiba di Makkah.
+    if (key === "darat") state.dim = 1 - 0.88 * smooth(span(p, 0.699, 0.737));
+    if (key === "makkah") state.dim = lerp(0.16, 1, smooth(span(p, 0.721, 0.771)));
+
+    const layer: Layer = { key, state };
+    if (key === "bandara") {
+      const edge = 1 - smooth(span(p, wipe[0], wipe[1]));
+      if (edge > 0) layer.clip = [edge, 1];
+    }
+    layers.push(layer);
   }
 
   return layers;
 }
 
-/** Foto yang perlu ada di memori untuk posisi scroll ini. Yang lain boleh dilepas. */
-export function wanted(p: number): { photos: PhotoKey[]; flight: boolean } {
-  const photos: PhotoKey[] = [];
-  if (p < 0.4) photos.push("kantor", "bandara");
-  if (p > 0.6) photos.push("gerbang", "haram");
-  return { photos, flight: p > 0.1 && p < 0.86 };
+/** Foto yang sedang tampil pada posisi scroll ini. */
+export function visible(p: number): ShotKey[] {
+  return order.filter((key, index) => p >= shots[key][0] && (index === order.length - 1 ? p <= shots[key][1] : p < shots[key][1]));
+}
+
+/**
+ * Foto yang perlu ada di memori: yang sedang tampil dan tetangganya di kedua arah.
+ * Yang lain dilepas supaya memori ponsel tidak penuh.
+ */
+export function wanted(p: number): ShotKey[] {
+  const shown = visible(p).map((key) => order.indexOf(key));
+  const first = Math.max(0, Math.min(...shown) - 1);
+  const final = Math.min(order.length - 1, Math.max(...shown) + 1);
+  return order.slice(first, final + 1);
 }

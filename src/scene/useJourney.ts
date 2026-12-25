@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import type { Journey, JourneySources } from "./journey";
-import { band, clamp01, compose, wanted } from "./timeline";
+import type { Reel, ReelSources } from "./reel";
+import { band, clamp01, compose, visible, wanted } from "./timeline";
 
 export type FrameInfo = {
   /** Posisi scroll di dalam film, 0 sampai 1, sudah dilunakkan. */
@@ -17,8 +17,8 @@ export type FrameInfo = {
 type Options = {
   root: RefObject<HTMLElement | null>;
   canvas: RefObject<HTMLCanvasElement | null>;
-  /** Dipanggil sekali di peramban, saat film mulai dimuat. */
-  sources: () => JourneySources;
+  /** Potongan foto tiap adegan, untuk layar lebar dan layar tegak. */
+  sources: ReelSources;
   /** Dipanggil tiap frame setelah gambar diperbarui: tempat memperbarui angka dan label di layar. */
   frame?: (info: FrameInfo) => void;
 };
@@ -39,7 +39,7 @@ export function useJourney({ root, canvas, sources, frame }: Options) {
     const surface = canvas.current;
     if (!host || !surface) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let journey: Journey | null = null;
+    let reel: Reel | null = null;
     let raf = 0;
     let alive = true;
     let onScreen = false;
@@ -49,7 +49,11 @@ export function useJourney({ root, canvas, sources, frame }: Options) {
     let lastKey = "";
     let lastTime = 0;
     let lastWant = "";
+    let holdAt = -1;
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+
+    const asked = new URLSearchParams(window.location.search).get("adegan");
+    if (asked !== null && asked !== "" && Number.isFinite(Number(asked))) holdAt = clamp01(Number(asked));
 
     const layers = Array.from(host.querySelectorAll<HTMLElement>("[data-band]")).map((node) => ({
       node,
@@ -57,17 +61,30 @@ export function useJourney({ root, canvas, sources, frame }: Options) {
       shown: -1,
     }));
 
+    const position = () => {
+      // ?adegan=0.5 menahan film di satu posisi, untuk memeriksa atau memotret satu adegan.
+      if (holdAt >= 0) return holdAt;
+      const box = host.getBoundingClientRect();
+      return clamp01(-box.top / Math.max(1, box.height - window.innerHeight));
+    };
+
     const start = async () => {
       try {
-        const { Journey: Engine } = await import("./journey");
+        const { Reel: Engine } = await import("./reel");
         if (!alive) return;
-        const next = new Engine(surface, sourcesRef.current());
-        journey = next;
-        const box = host.getBoundingClientRect();
-        const p = clamp01(-box.top / Math.max(1, box.height - window.innerHeight));
-        const need = wanted(p);
-        lastWant = JSON.stringify(need);
-        await next.want(need.photos, need.flight);
+        const next = new Engine(surface, sourcesRef.current);
+        reel = next;
+        next.restored = () => {
+          lastWant = "";
+          lastKey = "";
+        };
+        next.loaded = () => {
+          lastKey = "";
+        };
+        const p = position();
+        lastWant = wanted(p).join();
+        // Yang ditunggu hanya foto yang langsung tampil; tetangganya menyusul di belakang layar.
+        await next.want(wanted(p), visible(p));
         if (!alive) return;
         born = performance.now();
         setReady(true);
@@ -79,8 +96,7 @@ export function useJourney({ root, canvas, sources, frame }: Options) {
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       if (!onScreen) return;
-      const box = host.getBoundingClientRect();
-      const target = clamp01(-box.top / Math.max(1, box.height - window.innerHeight));
+      const target = position();
       // Pelunakan berbasis waktu, jadi rasanya sama di layar 60 Hz maupun 120 Hz.
       const dt = Math.min(120, now - (lastTime || now));
       lastTime = now;
@@ -104,23 +120,19 @@ export function useJourney({ root, canvas, sources, frame }: Options) {
       }
 
       const info = { p, now, width: window.innerWidth, height: window.innerHeight, reduced };
-      if (journey) {
+      if (reel) {
         const need = wanted(target);
-        const wantKey = JSON.stringify(need);
+        const wantKey = need.join();
         if (wantKey !== lastWant) {
           lastWant = wantKey;
-          void journey.want(need.photos, need.flight).then(() => {
-            lastKey = "";
-          });
+          void reel.want(need).catch(() => undefined);
         }
-        const intro = reduced || !born ? (born ? 1 : 0) : clamp01((now - born) / 2600);
-        const scene = compose(p, journey.view, intro);
-        const moving = scene.some((layer) => layer.kind === "flight");
-        const key = moving ? "" : `${p.toFixed(5)}|${intro.toFixed(3)}|${pointer.x.toFixed(3)}|${pointer.y.toFixed(3)}`;
-        if (moving || key !== lastKey) {
-          lastKey = key;
-          journey.setPointer(reduced ? 0 : pointer.x, reduced ? 0 : pointer.y);
-          journey.render(scene, reduced && moving ? 0 : now / 1000);
+        const intro = reduced || !born ? (born ? 1 : 0) : clamp01((now - born) / 5200);
+        const key = `${p.toFixed(5)}|${intro.toFixed(3)}|${pointer.x.toFixed(3)}|${pointer.y.toFixed(3)}`;
+        if (key !== lastKey) {
+          reel.setPointer(reduced ? 0 : pointer.x, reduced ? 0 : pointer.y);
+          // Kalau fotonya belum siap, frame ini dicoba lagi pada putaran berikutnya.
+          if (reel.render(compose(p, reel.view, 1 - (1 - intro) ** 3))) lastKey = key;
         }
       }
       frameRef.current?.(info);
@@ -144,7 +156,8 @@ export function useJourney({ root, canvas, sources, frame }: Options) {
       pointer.ty = (event.clientY / window.innerHeight) * 2 - 1;
     };
     const onResize = () => {
-      journey?.resize();
+      // Saat layar diputar, potongan foto berganti antara lebar dan tegak.
+      if (reel?.resize()) lastWant = "";
       lastKey = "";
     };
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -157,7 +170,7 @@ export function useJourney({ root, canvas, sources, frame }: Options) {
       watcher.disconnect();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("resize", onResize);
-      journey?.dispose();
+      reel?.dispose();
     };
   }, [root, canvas]);
 

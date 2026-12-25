@@ -1,30 +1,30 @@
 "use client";
 
 import { useRef } from "react";
-import { keyed } from "@/scene/flight";
-import type { JourneySources } from "@/scene/journey";
-import { actAt, acts, clamp01, flightAt, lerp, smooth, span } from "@/scene/timeline";
+import type { ReelSources } from "@/scene/reel";
+import { actAt, caption, clamp01, flight, flightLog, gate, lerp, shots, smooth, solo, span, wipe } from "@/scene/timeline";
 import { useJourney } from "@/scene/useJourney";
 import { distances } from "@/lib/geo";
 import type { Text } from "@/lib/types";
 import { useLang } from "./LangProvider";
 
-const sources = (): JourneySources => {
-  const wide = window.innerWidth >= 900;
-  return {
-    noise: "/media/awan.webp",
-    photos: {
-      kantor: { color: "/media/kantor.webp", ink: "/media/kantor-ink.webp", depth: "/media/kantor-depth.png", aspect: 2880 / 1620 },
-      bandara: { color: "/media/bandara.webp", ink: "/media/bandara-ink.webp", depth: "/media/bandara-depth.png", aspect: 2880 / 1620 },
-      gerbang: {
-        color: wide ? "/media/gerbang-xl.webp" : "/media/gerbang.webp",
-        ink: "/media/gerbang-ink.webp",
-        depth: "/media/gerbang-depth.png",
-        aspect: 2400 / 2999,
-      },
-      haram: { color: "/media/haram.webp", depth: "/media/haram-depth.png", aspect: 2000 / 3000 },
-    },
-  };
+const film = (name: string, wide: number, tall: number) => ({
+  wide: { src: `/media/film/${name}-lebar.webp`, aspect: wide },
+  tall: { src: `/media/film/${name}-tegak.webp`, aspect: tall },
+});
+const both = (src: string, aspect: number) => ({ wide: { src, aspect }, tall: { src, aspect } });
+
+/** Semua gambar film adalah foto asli. Tiap adegan punya potongan lebar untuk laptop dan tegak untuk ponsel. */
+const sources: ReelSources = {
+  kantor: both("/media/kantor.webp", 2880 / 1620),
+  bandara: both("/media/bandara.webp", 2880 / 1620),
+  lepas: film("lepas", 2880 / 1920, 1440 / 2160),
+  awan: film("awan", 2880 / 2169, 1215 / 2160),
+  senja: film("senja", 2880 / 1973, 1441 / 2160),
+  darat: film("darat", 2880 / 1920, 1213 / 2160),
+  makkah: film("makkah", 2560 / 2995, 1440 / 2160),
+  gerbang: film("gerbang", 2560 / 3482, 1440 / 2560),
+  kabah: film("kabah", 2560 / 1920, 1051 / 2592),
 };
 
 const copy = {
@@ -78,10 +78,11 @@ const checks: Text[] = [
   { id: "Visa terbit", en: "Visa issued" },
 ];
 
+/** Keterangan tampil selama fotonya utuh di layar; pitanya dihitung dari rentang foto di timeline. */
 type Note = { band: string; tag: Text; title: Text; body: Text; side?: "right" };
 const notes: Note[] = [
   {
-    band: "0.052,0.072,0.132,0.15",
+    band: "0.048,0.066,0.121,0.138",
     tag: { id: "01 / Daftar", en: "01 / Register" },
     title: { id: "Mulai dari kantor, atau dari rumah.", en: "Start at our office, or from home." },
     body: {
@@ -90,7 +91,7 @@ const notes: Note[] = [
     },
   },
   {
-    band: "0.215,0.235,0.292,0.31",
+    band: caption("bandara"),
     tag: { id: "02 / Bandara", en: "02 / Airport" },
     title: { id: "Kumpul di bandara, kami yang urus.", en: "Meet at the airport, we handle the rest." },
     body: {
@@ -99,13 +100,15 @@ const notes: Note[] = [
     },
   },
   {
-    band: "0.372,0.39,0.432,0.448",
+    band: caption("lepas"),
+    side: "right",
     tag: { id: "03 / Terbang", en: "03 / Flight" },
     title: { id: "Lepas landas menuju Tanah Suci.", en: "Wheels up for the Holy Land." },
     body: { id: "Penerbangan langsung Jakarta ke Jeddah, sekitar 9 jam 40 menit.", en: "A direct flight from Jakarta to Jeddah, about 9 hours 40 minutes." },
   },
   {
-    band: "0.475,0.493,0.548,0.565",
+    band: caption("awan"),
+    side: "right",
     tag: { id: "03 / Terbang", en: "03 / Flight" },
     title: { id: "Pembimbing ikut satu pesawat.", en: "Your guide flies with you." },
     body: {
@@ -114,7 +117,7 @@ const notes: Note[] = [
     },
   },
   {
-    band: "0.578,0.594,0.626,0.64",
+    band: caption("senja"),
     tag: { id: "Miqat", en: "Miqat" },
     title: { id: "Melintasi miqat Yalamlam.", en: "Crossing the miqat at Yalamlam." },
     body: {
@@ -123,7 +126,7 @@ const notes: Note[] = [
     },
   },
   {
-    band: "0.69,0.706,0.752,0.766",
+    band: caption("darat"),
     tag: { id: "04 / Mendarat", en: "04 / Landing" },
     title: { id: "Mendarat di Jeddah saat senja.", en: "Touching down in Jeddah at dusk." },
     body: {
@@ -131,13 +134,22 @@ const notes: Note[] = [
       en: "Our Saudi team meets you at arrivals. From here the coach heads for Makkah, about an hour and a half away.",
     },
   },
+  {
+    band: caption("makkah"),
+    tag: { id: "05 / Makkah", en: "05 / Makkah" },
+    title: { id: "Malam itu juga, Makkah menyambut.", en: "That same night, Makkah welcomes you." },
+    body: {
+      id: "Bus berhenti di hotel dekat pelataran. Setelah istirahat sebentar, rombongan berangkat umrah bersama pembimbing.",
+      en: "The coach stops at a hotel close to the courtyard. After a short rest, the group sets out for umrah with the guide.",
+    },
+  },
 ];
+
+/** Panel penerbangan tampil dari foto lepas landas utuh sampai pesawat mendarat. */
+const hud = [solo("lepas")[0] + 0.007, solo("lepas")[0] + 0.026, solo("darat")[1] - 0.017, solo("darat")[1] - 0.003].map((value) => value.toFixed(3)).join(",");
 
 const BOARD = ["12:40", "JEDDAH", "JED", "07", "BOARDING"];
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-
-const altitudeKeys: [number, number][] = [[0, 0], [0.085, 0], [0.31, 38000], [0.62, 38000], [0.955, 0], [1, 0]];
-const speedKeys: [number, number][] = [[0, 70], [0.085, 290], [0.31, 890], [0.62, 890], [0.9, 270], [0.955, 250], [1, 55]];
 
 const clock = (minutes: number) => {
   const total = ((Math.round(minutes) % 1440) + 1440) % 1440;
@@ -168,8 +180,7 @@ export function JourneyFilm() {
         const node = root.querySelector<HTMLElement>(`[data-hud="${name}"]`);
         if (node) node.textContent = value;
       };
-      const u = flightAt(p);
-      const flown = smooth(span(u, 0.085, 0.955));
+      const { flown, altitude, speed } = flightLog(p);
 
       // Rel perjalanan: babak aktif dan jarak ke Ka'bah.
       const act = actAt(p);
@@ -183,14 +194,15 @@ export function JourneyFilm() {
       write("act", `0${act + 1} / ${steps[act]![speak]}`);
       const bar = root.querySelector<HTMLElement>('[data-hud="bar"]');
       if (bar) bar.style.transform = `scaleX(${p.toFixed(4)})`;
+      // Terbang sampai Jeddah, naik bus ke Makkah, lalu berjalan dari pelataran sampai di depan Ka'bah.
       let km: number = distances.kantorKeKabah;
-      if (p >= acts.terbang[0]) km = lerp(distances.kantorKeKabah, distances.jeddahKeMakkah, flown);
-      if (p >= acts.gerbang[0]) km = lerp(distances.jeddahKeMakkah, 0.3, smooth(span(p, acts.gerbang[0], 0.9)));
-      if (p >= 0.9) km = lerp(0.3, 0, smooth(span(p, 0.9, 0.965)));
+      if (p >= flight[0]) km = lerp(distances.kantorKeKabah, distances.jeddahKeMakkah, flown);
+      if (p >= flight[1]) km = lerp(distances.jeddahKeMakkah, 0.8, smooth(span(p, flight[1], solo("makkah")[0] + 0.012)));
+      if (p >= shots.gerbang[0]) km = lerp(0.8, 0, smooth(span(p, shots.gerbang[0], shots.gerbang[1])));
       write("km", km >= 1 ? `${number.format(Math.round(km))} km` : `${Math.round((km * 1000) / 10) * 10} m`);
 
       // Daftar periksa pendaftaran tercentang satu per satu.
-      const ticked = Math.floor(span(p, 0.072, 0.128) * 4.4);
+      const ticked = Math.floor(span(p, 0.066, 0.118) * 4.4);
       if (seen.current.ticked !== `${ticked}`) {
         seen.current.ticked = `${ticked}`;
         root.querySelectorAll<HTMLElement>("[data-check]").forEach((node, index) => node.classList.toggle("is-on", index < ticked));
@@ -199,12 +211,12 @@ export function JourneyFilm() {
       // Kartu naik pesawat ikut tepi perpindahan adegan.
       const pass = root.querySelector<HTMLElement>('[data-hud="pass"]');
       if (pass) {
-        const edge = 1 - smooth(span(p, acts.wipe[0], acts.wipe[1]));
+        const edge = 1 - smooth(span(p, wipe[0], wipe[1]));
         pass.style.transform = `translate3d(${(edge * width).toFixed(1)}px, 0, 0)`;
       }
 
       // Papan keberangkatan: huruf berputar sampai berhenti di tempatnya.
-      const settle = span(p, 0.228, 0.272);
+      const settle = span(p, 0.21, 0.25);
       const tick = Math.floor(p * 2600);
       BOARD.forEach((word, row) => {
         let shown = "";
@@ -216,9 +228,9 @@ export function JourneyFilm() {
       });
 
       // Panel penerbangan.
-      if (p > 0.36 && p < 0.78) {
-        write("alt", `${number.format(Math.round(keyed(u, altitudeKeys) / 100) * 100)} ${copy.feet[speak]}`);
-        write("speed", `${number.format(Math.round(keyed(u, speedKeys) / 10) * 10)} km/j`.replace("km/j", speak === "id" ? "km/jam" : "km/h"));
+      if (p > flight[0] && p < flight[1] + 0.012) {
+        write("alt", `${number.format(Math.round(altitude / 100) * 100)} ${copy.feet[speak]}`);
+        write("speed", `${number.format(Math.round(speed / 10) * 10)} km/j`.replace("km/j", speak === "id" ? "km/jam" : "km/h"));
         write("left", `${number.format(Math.round((distances.terbang * (1 - flown)) / 10) * 10)} km`);
         const minutes = flown * 580;
         write("time-cgk", `${clock(12 * 60 + 40 + minutes)} WIB`);
@@ -245,8 +257,8 @@ export function JourneyFilm() {
         <div className="film-shade" aria-hidden="true" />
 
         <div className="film-safe">
-          <div className="film-veil" data-band="-1,-0.5,0.018,0.05" aria-hidden="true" />
-          <div className="film-title" data-band="-1,-0.5,0.018,0.045">
+          <div className="film-veil" data-band="-1,-0.5,0.022,0.05" aria-hidden="true" />
+          <div className="film-title" data-band="-1,-0.5,0.008,0.028">
             <p className="eyebrow">{t(copy.eyebrow)}</p>
             <h1>
               {t(copy.titleA)} <em>{t(copy.titleB)}</em>
@@ -262,7 +274,7 @@ export function JourneyFilm() {
             </div>
           </div>
 
-          <div className="film-hint" data-band="-1,-0.5,0.008,0.03" aria-hidden="true">
+          <div className="film-hint" data-band="-1,-0.5,0.004,0.018" aria-hidden="true">
             <span className="film-hint-line" />
             {t(copy.hint)}
           </div>
@@ -275,7 +287,7 @@ export function JourneyFilm() {
             </div>
           ))}
 
-          <div className="film-card film-reg" data-band="0.06,0.08,0.132,0.15" aria-hidden="true">
+          <div className="film-card film-reg" data-band="0.055,0.074,0.121,0.138" aria-hidden="true">
             <p className="mono">
               {t(copy.regTitle)} · KZ-2611
             </p>
@@ -289,7 +301,7 @@ export function JourneyFilm() {
             </ul>
           </div>
 
-          <div className="film-card film-board" data-band="0.21,0.228,0.296,0.312" aria-hidden="true">
+          <div className="film-card film-board" data-band="0.193,0.21,0.263,0.278" aria-hidden="true">
             <p className="mono">{t(copy.departures)}</p>
             <div className="board-row">
               <span data-hud="board-0">12:40</span>
@@ -306,7 +318,7 @@ export function JourneyFilm() {
             </div>
           </div>
 
-          <div className="film-flight" data-band="0.385,0.405,0.742,0.76" aria-hidden="true">
+          <div className="film-flight" data-band={hud} aria-hidden="true">
             <svg className="flight-route" viewBox="0 0 320 96">
               <path className="route-base" d="M286 74 Q 160 -18 34 32" />
               <path className="route-trail" data-hud="trail" d="M286 74 Q 160 -18 34 32" pathLength={1} ref={route} />
@@ -346,8 +358,7 @@ export function JourneyFilm() {
             </dl>
           </div>
 
-          <div className="film-floor" data-band="0.836,0.85,0.872,0.886" aria-hidden="true" />
-          <div className="film-talbiyah" data-band="0.84,0.852,0.872,0.884">
+          <div className="film-talbiyah" data-band={gate.talbiyah.join(",")}>
             <p className="arabic" lang="ar" dir="rtl">
               لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ
             </p>
@@ -355,8 +366,8 @@ export function JourneyFilm() {
             <p className="talbiyah-mean">{t(copy.talbiyah)}</p>
           </div>
 
-          <div className="film-floor" data-band="0.95,0.972,2,3" aria-hidden="true" />
-          <div className="film-final" data-band="0.958,0.978,2,3">
+          <div className="film-floor" data-band="0.96,0.977,2,3" aria-hidden="true" />
+          <div className="film-final" data-band="0.966,0.984,2,3">
             <p className="mono">{t(copy.finalEyebrow)}</p>
             <h2>{t(copy.finalTitle)}</h2>
             <p>{t(copy.finalBody)}</p>
@@ -370,7 +381,7 @@ export function JourneyFilm() {
             </div>
           </div>
 
-          <div className="film-rail" data-band="0.03,0.05,0.958,0.975" aria-hidden="true">
+          <div className="film-rail" data-band="0.028,0.046,0.957,0.974" aria-hidden="true">
             <ol className="rail-steps">
               {steps.map((step, index) => (
                 <li key={step.id} data-step={index}>
@@ -393,7 +404,7 @@ export function JourneyFilm() {
           </div>
         </div>
 
-        <div className="film-pass" data-band="0.146,0.153,0.198,0.206" aria-hidden="true">
+        <div className="film-pass" data-band="0.134,0.141,0.182,0.19" aria-hidden="true">
           <div className="pass-edge" data-hud="pass">
             <div className="pass-card">
               <div className="pass-main">

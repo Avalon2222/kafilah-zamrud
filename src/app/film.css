@@ -1,15 +1,16 @@
 .film {
   position: relative;
-  height: 1150vh;
-  height: calc(100lvh * 11.5);
+  height: 1250vh;
+  height: calc(100lvh * 12.5);
   background: var(--ink);
 }
 
+/* Panggung setinggi layar penuh (lvh), jadi foto tetap menutup layar saat bilah peramban ponsel menghilang. */
 .film-stage {
   position: sticky;
   top: 0;
   height: 100vh;
-  height: 100svh;
+  height: 100lvh;
   overflow: hidden;
   background: radial-gradient(120% 90% at 50% 40%, #0c2019 0%, var(--ink) 70%);
 }
@@ -46,9 +47,14 @@
     linear-gradient(0deg, rgba(6, 17, 13, 0.72) 0%, rgba(6, 17, 13, 0) 34%);
 }
 
+/* Teks dan kartu ditaruh di dalam tinggi layar terkecil (svh), supaya tidak tertutup bilah peramban ponsel. */
 .film-safe {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100svh;
+  /* Aturan untuk ponsel berlayar pendek di bawah bertanya ke tinggi lapisan ini, bukan ke tinggi jendela. */
+  container: film-safe / size;
   width: min(100% - var(--gutter) * 2, 1320px);
   margin-inline: auto;
   pointer-events: none;
@@ -66,14 +72,17 @@
   pointer-events: auto;
 }
 
+/* Pembuka: foto kantor masih buram dan redup di belakang judul, lalu menjadi tajam saat mulai di-scroll. */
 .film-veil {
-  inset: 0 calc(var(--gutter) * -1 - 50vw);
+  inset: 0 calc(var(--gutter) * -1 - 50vw) calc(100svh - 100lvh);
   background:
-    radial-gradient(60% 70% at 50% 46%, rgba(6, 17, 13, 0.72) 0%, rgba(6, 17, 13, 0.2) 70%, rgba(6, 17, 13, 0) 100%);
+    radial-gradient(70% 80% at 50% 46%, rgba(6, 17, 13, 0.74) 0%, rgba(6, 17, 13, 0.46) 70%, rgba(6, 17, 13, 0.3) 100%);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
 }
 
 .film-floor {
-  inset: 52% calc(var(--gutter) * -1 - 50vw) 0;
+  inset: 52% calc(var(--gutter) * -1 - 50vw) calc(100svh - 100lvh);
   background: linear-gradient(0deg, rgba(6, 17, 13, 0.94) 0%, rgba(6, 17, 13, 0.72) 40%, rgba(6, 17, 13, 0) 100%);
 }
 
@@ -167,6 +176,7 @@
 .film-note.is-right {
   left: auto;
   right: 0;
+  max-width: min(420px, 100%);
 }
 
 .film-note .mono {
@@ -297,9 +307,9 @@
 
 .film-flight {
   right: 0;
-  bottom: clamp(150px, 23vh, 230px);
-  width: min(380px, 100%);
-  padding: 16px 20px 18px;
+  top: clamp(96px, 14vh, 150px);
+  width: min(360px, 100%);
+  padding: 14px 20px 18px;
   border-radius: 16px;
   background: rgba(6, 17, 13, 0.62);
   border: 1px solid var(--line);
@@ -307,8 +317,10 @@
 }
 
 .flight-route {
+  display: block;
   width: 100%;
   height: auto;
+  max-height: 84px;
   overflow: visible;
 }
 
@@ -368,10 +380,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Talbiyah berada di langit malam di dalam lengkung, di atas Ka'bah, bukan menutupinya. */
 .film-talbiyah {
   left: 0;
   right: 0;
-  bottom: clamp(96px, 13vh, 140px);
+  top: clamp(150px, 27vh, 260px);
   display: grid;
   justify-items: center;
   text-align: center;
@@ -392,6 +405,7 @@
 }
 
 .talbiyah-mean {
+  max-width: 46ch;
   color: #d5d4c5;
   font-size: 15px;
 }
@@ -631,7 +645,7 @@
 
 @media (max-width: 860px) {
   .film {
-    height: calc(100lvh * 10.5);
+    height: calc(100lvh * 11.5);
   }
 
   /* Di layar tinggi, garis plafon jatuh tepat di bawah kepala halaman; bagian atasnya diredupkan supaya judul bersih. */
@@ -693,7 +707,12 @@
   }
 
   .film-talbiyah {
-    bottom: 110px;
+    top: 25%;
+  }
+
+  /* Lengkung di ponsel sempit, jadi artinya dibagi dua baris di dalam langitnya. */
+  .talbiyah-mean {
+    max-width: 24ch;
   }
 
   /* Dua tombol penutup berada di atas tombol obrolan, bukan di sebelahnya. */
@@ -734,6 +753,157 @@
 @media (min-width: 641px) and (max-width: 860px) {
   .film-rail {
     padding-right: 156px;
+  }
+}
+
+/* Ponsel sempit: papan keberangkatan tetap muat satu baris. */
+@media (max-width: 370px) {
+  .board-row {
+    gap: 10px;
+    font-size: 18px;
+  }
+}
+
+/* Ponsel paling sempit: baris bawah cukup jarak ke Ka'bah, supaya tidak menyentuh tombol obrolan. */
+@media (max-width: 340px) {
+  .rail-row > span:first-child {
+    display: none;
+  }
+}
+
+/* Ponsel yang layarnya tidak terlalu tinggi: garis petunjuk scroll tidak menyentuh tombol di atasnya. */
+@media (max-width: 860px) {
+  @container film-safe (max-height: 780px) {
+    .film-hint-line {
+      display: none;
+    }
+  }
+}
+
+/* Ponsel: lantai gelap di bawah teks penutup dibuat lebih tinggi karena teksnya berada di atas jemaah yang terang. */
+@media (max-width: 860px) {
+  .film-floor {
+    top: 40%;
+    background: linear-gradient(0deg, rgba(6, 17, 13, 0.96) 0%, rgba(6, 17, 13, 0.9) 46%, rgba(6, 17, 13, 0.62) 74%, rgba(6, 17, 13, 0) 100%);
+  }
+}
+
+/* Ponsel dengan layar pendek (bilah peramban sedang tampil): kartu dirapatkan supaya subjek foto di tengah tetap terlihat. */
+@media (max-width: 860px) {
+  @container film-safe (max-height: 740px) {
+    .film-note {
+      bottom: 92px;
+      padding: 14px 16px 16px;
+      gap: 6px;
+    }
+
+    .film-note h2 {
+      font-size: 23px;
+    }
+
+    .film-note p:last-child {
+      font-size: 13.5px;
+    }
+
+    .film-reg,
+    .film-board {
+      padding: 13px 16px;
+    }
+
+    .film-card > .mono {
+      margin-bottom: 9px;
+    }
+
+    .film-reg ul {
+      gap: 7px;
+    }
+
+    .film-reg li {
+      font-size: 13px;
+    }
+
+    .film-flight {
+      padding: 10px 16px 12px;
+    }
+
+    .flight-route {
+      max-height: 46px;
+    }
+  }
+}
+
+/* Ponsel kecil: kartu hiasan disingkirkan supaya foto dan keterangannya tetap terlihat utuh. */
+@media (max-width: 860px) {
+  @container film-safe (max-height: 640px) {
+    .film-lead,
+    .film-hint,
+    .film-reg,
+    .film-board,
+    .film-final > p:not(.mono) {
+      display: none;
+    }
+
+    /* Jalur tetap dihitung untuk angka panel, hanya tidak digambar. */
+    .flight-route {
+      position: absolute;
+      visibility: hidden;
+    }
+
+    .film-flight dl {
+      margin-top: 0;
+    }
+
+    .film-floor {
+      top: 30%;
+    }
+  }
+}
+
+/* Ponsel yang diputar mendatar: layarnya terlalu pendek untuk panel penerbangan, jadi cukup keterangannya. */
+@media (max-width: 860px) {
+  @container film-safe (max-height: 480px) {
+    .film-flight {
+      display: none;
+    }
+
+    .film-note {
+      max-width: min(360px, 58%);
+    }
+
+    /* Judul pembuka diperkecil supaya tidak naik ke balik kepala halaman. */
+    .film-title {
+      margin-top: -52px;
+      gap: 12px;
+    }
+
+    .film-title .eyebrow {
+      display: none;
+    }
+
+    .film-title h1 {
+      font-size: 34px;
+    }
+  }
+}
+
+/* Laptop dengan layar pendek: panel penerbangan cukup jalur dan tiga angka, supaya tidak menyentuh keterangan di bawahnya. */
+@media (min-width: 861px) and (max-height: 800px) {
+  .film-flight {
+    padding: 10px 18px 14px;
+  }
+
+  .flight-route {
+    max-height: 62px;
+  }
+
+  .film-flight dl > div:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (min-width: 861px) and (max-height: 640px) {
+  .film-note {
+    bottom: 96px;
   }
 }
 
