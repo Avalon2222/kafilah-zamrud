@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+import type { Aircraft } from "./air/aircraft";
 import type { Box, Scene } from "./air/flightplan";
 import type { SkyShot } from "./air/skyshot";
 import type { Reel, ReelSources } from "./reel";
@@ -39,6 +40,34 @@ type Options = {
   /** Dipanggil tiap frame setelah gambar diperbarui: tempat memperbarui angka dan label di layar. */
   frame?: (info: FrameInfo) => void;
 };
+
+/**
+ * Menyusun rangka pesawat di utas lain, karena pekerjaan itu cukup berat untuk menahan halaman sesaat.
+ * Kalau peramban tidak bisa, hasilnya null dan rangka disusun di utas utama seperti biasa.
+ */
+function buildElsewhere(): Promise<Aircraft | null> {
+  return new Promise((resolve) => {
+    let worker: Worker | null = null;
+    let timer = 0;
+    const finish = (craft: Aircraft | null) => {
+      window.clearTimeout(timer);
+      worker?.terminate();
+      resolve(craft);
+    };
+    timer = window.setTimeout(() => finish(null), 8000);
+    try {
+      worker = new Worker(new URL("./air/rangka.worker.ts", import.meta.url));
+      worker.onmessage = (event: MessageEvent<Aircraft>) => {
+        const craft = event.data;
+        const whole = [craft?.body, craft?.fan, craft?.noseGear, craft?.mainGear].every((mesh) => mesh?.position instanceof Float32Array && mesh.index instanceof Uint32Array);
+        finish(whole ? craft : null);
+      };
+      worker.onerror = () => finish(null);
+    } catch {
+      finish(null);
+    }
+  });
+}
 
 /**
  * Menghubungkan posisi scroll dengan film perjalanan. Elemen dengan atribut
@@ -142,12 +171,12 @@ export function useJourney({ root, canvas, sources, air, frame }: Options) {
       launching = true;
       let next: SkyShot | null = null;
       try {
-        const [{ SkyShot: Engine }, script] = await Promise.all([import("./air/skyshot"), import("./air/flightplan")]);
+        const [{ SkyShot: Engine }, script, craft] = await Promise.all([import("./air/skyshot"), import("./air/flightplan"), buildElsewhere()]);
         if (!alive) return;
         // Di ponsel pesawatnya kecil di layar, jadi tekstur dan peta bayangannya cukup setengah ukuran.
         const compact = airSurface.clientWidth < 760 || airSurface.clientHeight < 480;
         const skin = compact ? airSources.small : airSources;
-        next = new Engine(airSurface, { skin: skin.skin, atlas: skin.atlas, occlusion: airSources.occlusion, plates: {} }, compact);
+        next = new Engine(airSurface, { skin: skin.skin, atlas: skin.atlas, occlusion: airSources.occlusion, plates: {} }, compact, craft);
         next.retarget(platesFor(next));
         // Di laptop dan tablet keempat foto langit disimpan terus; di ponsel cukup dua yang sedang dipakai.
         next.resident = !compact && memory() > 4;

@@ -616,14 +616,15 @@ export class SkyShot {
   /** Pengali ketajaman kanvas, 1 = penuh. Diturunkan kalau perangkatnya tidak sanggup menggambar dengan lancar. */
   quality = 1;
 
-  constructor(canvas: HTMLCanvasElement, sources: SkySources, compact = false) {
+  /** `craft` diisi kalau rangka pesawat sudah disusun di utas lain; kalau tidak, disusun di sini. */
+  constructor(canvas: HTMLCanvasElement, sources: SkySources, compact = false, craft?: Aircraft | null) {
     this.canvas = canvas;
     this.sources = sources;
     this.shadowSize = compact ? 1024 : 2048;
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("WebGL2 tidak tersedia");
     this.gl = gl;
-    this.craft = buildAircraft();
+    this.craft = craft ?? buildAircraft();
     this.setup();
     this.resize();
   }
