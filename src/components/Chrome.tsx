@@ -27,6 +27,10 @@ const photographers = [
   "Nellie Adamyan",
   "Etienne Jong",
   "Vansh Singh",
+  "Paws and Prints",
+  "Emmanuel Appiah",
+  "Jerry Zhang",
+  "Jacek Jakubowski",
   "Ben Latif",
   "yzn",
   "Mseesquare Shahiq",
@@ -229,7 +233,8 @@ export function Footer() {
           .{site.official ? "" : id ? " Nama perusahaan, nomor izin, harga, jadwal, dan testimoni adalah data contoh." : " The company, licence numbers, prices, dates and testimonials are sample data."}
         </p>
         <p>
-          {id ? "Foto" : "Photos"}: {photographers.join(", ")} / Unsplash
+          {id ? "Foto" : "Photos"}: {photographers.join(", ")} / Unsplash.{" "}
+          {id ? "Pesawat di adegan terbang adalah model tiga dimensi, bukan foto." : "The aircraft in the flight scenes is a 3D model, not a photograph."}
         </p>
       </div>
     </footer>
