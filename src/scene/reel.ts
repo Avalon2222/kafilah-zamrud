@@ -1,3 +1,4 @@
+import { loadPicture } from "./picture";
 import type { Layer, ShotKey } from "./timeline";
 
 /** Satu potongan foto: alamat berkas dan perbandingan lebar dibagi tinggi. */
@@ -36,16 +37,6 @@ void main() {
 }`;
 
 type Slot = { texture: WebGLTexture | null; aspect: number; ready: boolean; loading?: Promise<void>; src: string };
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.decoding = "async";
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`gagal memuat ${src}`));
-    image.src = src;
-  });
-}
 
 /**
  * Film scroll dari foto asli. Tiap foto digambar apa adanya memenuhi layar: hanya digeser,
@@ -151,24 +142,29 @@ export class Reel {
       this.slots.set(name, slot);
     }
     const target = slot;
-    target.loading ??= loadImage(target.src).then((image) => {
+    target.loading ??= loadPicture(target.src).then((image) => {
       // Fotonya bisa selesai dimuat setelah adegannya sudah jauh dan dilepas.
-      if (this.disposed || this.slots.get(name) !== target) return;
+      if (this.disposed || this.slots.get(name) !== target) {
+        image.release();
+        return;
+      }
       const { gl } = this;
-      let source: TexImageSource = image;
-      const longest = Math.max(image.naturalWidth, image.naturalHeight);
+      let source: TexImageSource = image.source;
+      const longest = Math.max(image.width, image.height);
       if (longest > this.maxSize) {
         const scale = this.maxSize / longest;
         const small = document.createElement("canvas");
-        small.width = Math.floor(image.naturalWidth * scale);
-        small.height = Math.floor(image.naturalHeight * scale);
-        small.getContext("2d")?.drawImage(image, 0, 0, small.width, small.height);
+        small.width = Math.floor(image.width * scale);
+        small.height = Math.floor(image.height * scale);
+        small.getContext("2d")?.drawImage(image.source as CanvasImageSource, 0, 0, small.width, small.height);
         source = small;
       }
       const texture = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+      // Foto yang sudah dibuka paling cepat dikirim apa adanya, tanpa membuang saluran keempatnya.
+      const format = image.decoded && source === image.source ? gl.RGBA : gl.RGB;
+      gl.texImage2D(gl.TEXTURE_2D, 0, format, format, gl.UNSIGNED_BYTE, source);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -180,8 +176,9 @@ export class Reel {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       }
       target.texture = texture;
-      target.aspect = image.naturalWidth / image.naturalHeight;
+      target.aspect = image.width / image.height;
       target.ready = true;
+      image.release();
       this.loaded?.();
     });
     return target.loading;

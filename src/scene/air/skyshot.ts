@@ -2,6 +2,7 @@ import { ENGINE, MAIN_GEAR, NOSE, NOSE_GEAR, buildAircraft, flexLift } from "./a
 import type { Aircraft, Mesh } from "./aircraft.ts";
 import { compose, rotation, sunMatrix, transformPoint, translation, viewProjection } from "./space.ts";
 import type { Camera, Mat4, Vec3 } from "./space.ts";
+import { loadPicture, straightAlpha } from "../picture.ts";
 
 /** Keadaan cahaya satu saat: matahari, langit, dan pantulan dari bawah. Warna dalam ruang linear. */
 export type Light = {
@@ -580,16 +581,6 @@ type Picture = { texture: WebGLTexture; aspect: number };
 
 export type SkySources = { skin: string; atlas: string; occlusion: string; plates: Record<string, string> };
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.decoding = "async";
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`gagal memuat ${src}`));
-    image.src = src;
-  });
-}
-
 const MAX_SPRITES = 720;
 const KINDS = { glow: 0, smoke: 1, trail: 2 } as const;
 
@@ -610,6 +601,7 @@ export class SkyShot {
   private atlas: WebGLTexture | null = null;
   private plates = new Map<string, Picture>();
   private loading = new Map<string, Promise<void>>();
+  private building: { program: WebGLProgram; shaders: WebGLShader[] }[] = [];
   private width = 1;
   private height = 1;
   private disposed = false;
@@ -619,6 +611,8 @@ export class SkyShot {
   private anisotropy: { ext: EXT_texture_filter_anisotropic; level: number } | null = null;
   /** Dipanggil saat satu gambar selesai dimuat, supaya layar digambar ulang. */
   loaded?: () => void;
+  /** Di perangkat yang lega, keempat foto latar disimpan terus supaya pergantian adegan tidak menunggu. */
+  resident = false;
   /** Pengali ketajaman kanvas, 1 = penuh. Diturunkan kalau perangkatnya tidak sanggup menggambar dengan lancar. */
   quality = 1;
 
@@ -649,14 +643,14 @@ export class SkyShot {
       const shader = gl.createShader(type)!;
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? "shader gagal");
       return shader;
     };
     const program = gl.createProgram()!;
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, vertex));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment));
+    const shaders = [compile(gl.VERTEX_SHADER, vertex), compile(gl.FRAGMENT_SHADER, fragment)];
+    for (const shader of shaders) gl.attachShader(program, shader);
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "program gagal");
+    // Hasilnya baru diperiksa di settle(), supaya peramban bisa menyusun shader tanpa menahan halaman.
+    this.building.push({ program, shaders });
     const cache = new Map<string, WebGLUniformLocation | null>();
     return {
       program,
@@ -665,6 +659,23 @@ export class SkyShot {
         return cache.get(name) ?? null;
       },
     };
+  }
+
+  /** Menunggu semua shader selesai disusun, lalu memastikan tidak ada yang gagal. */
+  private async settle(): Promise<void> {
+    const { gl } = this;
+    const parallel = gl.getExtension("KHR_parallel_shader_compile");
+    if (parallel) {
+      const done = () => this.building.every(({ program }) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR));
+      while (!this.lost && !done()) await new Promise((resolve) => setTimeout(resolve, 24));
+    }
+    if (this.lost) return;
+    for (const { program, shaders } of this.building) {
+      if (gl.getProgramParameter(program, gl.LINK_STATUS)) continue;
+      const reason = shaders.map((shader) => gl.getShaderInfoLog(shader)).find(Boolean) ?? gl.getProgramInfoLog(program);
+      throw new Error(reason || "shader gagal disusun");
+    }
+    this.building = [];
   }
 
   private model(mesh: Mesh): Model {
@@ -760,7 +771,8 @@ export class SkyShot {
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
-    gl.texImage2D(gl.TEXTURE_2D, 0, alpha ? gl.RGBA : gl.RGB, alpha ? gl.RGBA : gl.RGB, gl.UNSIGNED_BYTE, image);
+    const format = alpha ? gl.RGBA : gl.RGB;
+    gl.texImage2D(gl.TEXTURE_2D, 0, format, format, gl.UNSIGNED_BYTE, image);
     gl.generateMipmap(gl.TEXTURE_2D);
     // Foto latar disambung dengan cerminannya ke kiri dan kanan, jadi sapuan kamera tidak pernah kehabisan langit.
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, around ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE);
@@ -773,15 +785,33 @@ export class SkyShot {
 
   /** Memuat tekstur pesawat dan hasil panggang oklusi. Selesai saat pesawat siap digambar. */
   async prepare(): Promise<void> {
+    // Saluran alfa tekstur pesawat berisi data, jadi warnanya tidak boleh ikut dikalikan alfa saat dibuka.
+    const how = (await straightAlpha(this.gl)) ? "straight" : "element";
     const [skin, atlas, occlusion] = await Promise.all([
-      loadImage(this.sources.skin),
-      loadImage(this.sources.atlas),
+      loadPicture(this.sources.skin, how),
+      loadPicture(this.sources.atlas, how),
       fetch(this.sources.occlusion).then((response) => (response.ok ? response.arrayBuffer() : null)).catch(() => null),
+      this.settle(),
     ]);
-    if (this.disposed) return;
-    this.skin = this.picture(skin, true);
-    this.atlas = this.picture(atlas, true);
+    if (this.lost) {
+      skin.release();
+      atlas.release();
+      return;
+    }
+    // Dua tekstur dikirim di giliran yang berbeda, supaya tidak ada satu frame yang menanggung keduanya.
+    const skinTexture = this.picture(skin.source, true);
+    skin.release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (this.lost) {
+      atlas.release();
+      this.gl.deleteTexture(skinTexture);
+      return;
+    }
+    const atlasTexture = this.picture(atlas.source, true);
+    atlas.release();
     if (occlusion) this.bake(new Uint8Array(occlusion));
+    this.skin = skinTexture;
+    this.atlas = atlasTexture;
   }
 
   /** Mengisi terang ambien tiap titik dari berkas hasil panggang: badan, kipas, roda depan, roda utama. */
@@ -815,32 +845,51 @@ export class SkyShot {
     this.loading.clear();
   }
 
-  /** Memuat foto latar yang diperlukan dan melepas yang lain. */
-  want(keys: string[]): Promise<void> {
-    const keep = new Set(keys);
-    for (const [key, picture] of this.plates) {
-      if (keep.has(key)) continue;
-      this.gl.deleteTexture(picture.texture);
-      this.plates.delete(key);
-      this.loading.delete(key);
-    }
-    const jobs = keys.map((key) => {
-      let job = this.loading.get(key);
-      if (!job) {
-        const src = this.sources.plates[key];
-        if (!src) return Promise.resolve();
-        const mine: Promise<void> = loadImage(src).then((image) => {
-          if (this.disposed || this.loading.get(key) !== mine) return;
-          this.plates.set(key, { texture: this.picture(image, false, true), aspect: image.naturalWidth / image.naturalHeight });
-          this.loaded?.();
-        });
-        job = mine;
-        this.loading.set(key, job);
-        job.catch(() => this.loading.delete(key));
+  private load(key: string): Promise<void> {
+    const running = this.loading.get(key);
+    if (running) return running;
+    const src = this.sources.plates[key];
+    if (!src) return Promise.resolve();
+    const mine: Promise<void> = loadPicture(src).then((image) => {
+      if (this.disposed || this.loading.get(key) !== mine) {
+        image.release();
+        return;
       }
-      return job;
+      // Foto yang sudah dibuka paling cepat dikirim apa adanya, tanpa membuang saluran keempatnya.
+      this.plates.set(key, { texture: this.picture(image.source, image.decoded, true), aspect: image.width / image.height });
+      image.release();
+      this.loaded?.();
     });
-    return Promise.all(jobs).then(() => undefined);
+    this.loading.set(key, mine);
+    mine.catch(() => {
+      if (this.loading.get(key) === mine) this.loading.delete(key);
+    });
+    return mine;
+  }
+
+  /** Memuat foto latar yang diperlukan. Kalau memorinya terbatas, foto latar yang lain dilepas. */
+  want(keys: string[]): Promise<void> {
+    if (!this.resident) {
+      const keep = new Set(keys);
+      for (const [key, picture] of this.plates) {
+        if (keep.has(key)) continue;
+        this.gl.deleteTexture(picture.texture);
+        this.plates.delete(key);
+        this.loading.delete(key);
+      }
+    }
+    return Promise.all(keys.map((key) => this.load(key))).then(() => undefined);
+  }
+
+  /**
+   * Menyiapkan semua foto latar satu per satu selagi pengunjung masih di adegan awal, jadi selama
+   * penerbangan tidak ada lagi foto yang perlu dikirim ke kartu grafis.
+   */
+  async warm(): Promise<void> {
+    for (const key of Object.keys(this.sources.plates)) {
+      if (this.disposed || !this.resident) return;
+      await this.load(key).catch(() => undefined);
+    }
   }
 
   get ready(): boolean {

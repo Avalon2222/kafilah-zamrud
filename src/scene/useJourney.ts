@@ -133,6 +133,8 @@ export function useJourney({ root, canvas, sources, air, frame }: Options) {
       airKey = "";
     };
 
+    /** Perkiraan memori perangkat dalam GB. Peramban yang tidak memberi tahu dianggap lega. */
+    const memory = () => (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
     const platesFor = (engine: SkyShot) => (engine.view < 1 ? airSources!.plates.tall : airSources!.plates.wide);
 
     const launch = async () => {
@@ -147,6 +149,8 @@ export function useJourney({ root, canvas, sources, air, frame }: Options) {
         const skin = compact ? airSources.small : airSources;
         next = new Engine(airSurface, { skin: skin.skin, atlas: skin.atlas, occlusion: airSources.occlusion, plates: {} }, compact);
         next.retarget(platesFor(next));
+        // Di laptop dan tablet keempat foto langit disimpan terus; di ponsel cukup dua yang sedang dipakai.
+        next.resident = !compact && memory() > 4;
         next.loaded = () => {
           airKey = "";
         };
@@ -160,8 +164,9 @@ export function useJourney({ root, canvas, sources, air, frame }: Options) {
         airBorn = performance.now();
         airWant = "";
         stale = true;
-        // Foto langit diunduh lebih dulu di belakang layar, supaya tidak ada jeda saat adegannya tiba.
-        if (!warm.length) {
+        // Foto langit disiapkan lebih dulu di belakang layar, supaya tidak ada jeda saat adegannya tiba.
+        if (next.resident) void next.warm();
+        else if (!warm.length) {
           for (const src of Object.values(platesFor(next))) {
             const image = new Image();
             image.decoding = "async";
@@ -209,8 +214,7 @@ export function useJourney({ root, canvas, sources, air, frame }: Options) {
         born = performance.now();
         setReady(true);
         // Pesawat disiapkan saat peramban sedang senggang, selagi pengunjung masih membaca judul.
-        const light = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-        if (airSurface && airSources && light > 2) {
+        if (airSurface && airSources && memory() > 2) {
           if ("requestIdleCallback" in window) idle = window.requestIdleCallback(() => void launch(), { timeout: 2500 });
           else setTimeout(() => void launch(), 900);
         }
@@ -348,6 +352,7 @@ export function useJourney({ root, canvas, sources, air, frame }: Options) {
       if (sky && airSources) {
         sky.resize();
         sky.retarget(platesFor(sky));
+        if (sky.resident) void sky.warm();
         airWant = "";
       }
       stale = true;
