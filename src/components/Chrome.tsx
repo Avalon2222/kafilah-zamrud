@@ -15,6 +15,27 @@ const nav: { href: string; label: Text }[] = [
   { href: "#tanya", label: { id: "Tanya jawab", en: "FAQ" } },
 ];
 
+/** Fotografer semua foto di situs ini, urut dari adegan pertama sampai bagian bawah halaman. */
+const photographers = [
+  "Aalo Lens",
+  "Paul Cuoco",
+  "Artturi Jalli",
+  "Jorgen Hendriksen",
+  "Solstice Hannan",
+  "Benoît Deschasaux",
+  "undeadleigh",
+  "Nellie Adamyan",
+  "Etienne Jong",
+  "Vansh Singh",
+  "Ben Latif",
+  "yzn",
+  "Mseesquare Shahiq",
+  "Sulthan Auliya",
+  "tasnim umar",
+  "Ali Kazal",
+  "Hushaan",
+];
+
 /** Bintang delapan dengan permata segi delapan: lambang yang sama dengan papan nama di adegan kantor. */
 export function Mark() {
   return (
@@ -207,7 +228,9 @@ export function Footer() {
           </a>
           .{site.official ? "" : id ? " Nama perusahaan, nomor izin, harga, jadwal, dan testimoni adalah data contoh." : " The company, licence numbers, prices, dates and testimonials are sample data."}
         </p>
-        <p>{id ? "Foto: Aalo Lens, Paul Cuoco, Hushaan, ekrem osmanoglu, Sulthan Auliya, tasnim umar, Mseesquare Shahiq, Ali Kazal / Unsplash" : "Photos: Aalo Lens, Paul Cuoco, Hushaan, ekrem osmanoglu, Sulthan Auliya, tasnim umar, Mseesquare Shahiq, Ali Kazal / Unsplash"}</p>
+        <p>
+          {id ? "Foto" : "Photos"}: {photographers.join(", ")} / Unsplash
+        </p>
       </div>
     </footer>
   );

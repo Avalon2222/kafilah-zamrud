@@ -1,6 +1,6 @@
 # Kafilah Zamrud
 
-**Scroll to depart.** Website travel umrah dan haji khusus yang perjalanannya ikut berjalan saat halaman di-scroll: garis emas di kantor pendaftaran berubah menjadi foto, kamera pindah ke bandara, pesawat lepas landas dan menembus awan, mendarat di Jeddah saat senja, lalu berakhir di depan Ka'bah. Di bawahnya ada kalkulator biaya, jadwal keberangkatan, simulasi manasik, pelacak pendaftaran, dan asisten tanya jawab yang bisa berhitung.
+**Scroll to depart.** Website travel umrah dan haji khusus yang perjalanannya ikut berjalan saat halaman di-scroll: dari kantor pendaftaran ke bandara, pesawat lepas landas dan menembus awan, senja di atas laut, mendarat di Jeddah, Makkah pada malam hari, lalu berakhir di depan Ka'bah. Semuanya foto asli yang disambung seperti film. Di bawahnya ada kalkulator biaya, jadwal keberangkatan, simulasi manasik, pelacak pendaftaran, dan asisten tanya jawab yang bisa berhitung.
 
 > **Proyek konsep** rancangan [ADFA STONES](https://adfastones.com/?ref=kafilah-zamrud). Kafilah Zamrud adalah nama rekaan. Alamat, nomor izin, paket, harga, jadwal, jemaah, dan testimoni di dalamnya adalah data contoh untuk memperlihatkan cara kerja situsnya.
 
@@ -12,7 +12,7 @@ Demo: [kafilahzamrud.adfastones.com](https://kafilahzamrud.adfastones.com)
 
 A concept website for an umrah and hajj travel agency. "Kafilah Zamrud" is a made-up company, and every address, licence number, package, price, date and testimonial is sample data; the page says so itself.
 
-The opening is a scroll-driven journey rendered in the browser, in five acts. A gold line drawing of the registration office fills in and becomes the photograph, a boarding pass slides out, and the view wipes across to the airport terminal. From there a 3D aircraft takes off, climbs through the cloud layer, cruises above it while the light turns from morning to dusk, and lands on a lit runway in Jeddah. The last two acts walk through an arch towards the Grand Mosque and settle on the Kaaba. A counter at the bottom of the screen shows the distance left to the Kaaba, from 7,917 km down to the last few hundred metres. Everything is built from still photographs, line drawings, depth maps and one small aircraft model generated in code, so there is no video to download.
+The opening is a scroll-driven film made of nine real photographs, in five acts. It starts in the registration office, a boarding pass wipes the view across to the airport terminal, and the light from the terminal windows carries you outside. An airliner climbs away, the frame whites out as it passes through cloud, and the day goes by on the wing: blue sky above the clouds, a golden dusk over the sea, then a landing against the setting sun. Night falls on the way to Makkah. The camera tilts down under a marble arch until the Kaaba sits in the middle of the frame, and the last shot opens from the Kaaba to the whole courtyard and the pilgrims circling it. Each shot only pans and pushes in gently, shots cross-dissolve, and nothing is warped or generated, so it reads as footage rather than an effect. A counter at the bottom of the screen shows the distance left to the Kaaba, from 7,917 km down to the last few metres, and the flight panel (altitude, speed, time in Jakarta and Jeddah) follows what the photograph shows. There is no video to download.
 
 Below the journey: seven packages with a route map and day-by-day itinerary; twenty departures with seats left; a cost calculator (pilgrims, room sharing, extras, deposit and interest-free instalments) with a shareable link; an interactive manasik guide where you count the seven circuits of tawaf and the seven trips of sa'i; a packing and documents checklist saved on your device; a registration tracker with eight stages, payments and documents; and a registration form that writes the WhatsApp message for you. The chat assistant turns "zamrud umrah for 2 in a double room, leaving in March" into a cost card that fills in the calculator, and a tracking code into a status card. Figures always come from the pricing engine, never from the language model, and questions about religious rulings are passed to a human guide.
 
@@ -22,22 +22,25 @@ Indonesian by default, English with one click. No trackers, no third-party reque
 
 | | |
 | --- | --- |
-| ![Garis menjadi foto](docs/screenshots/garis.jpg) | ![Bandara](docs/screenshots/bandara.jpg) |
-| **01 Daftar.** Kantor pendaftaran mula-mula hanya garis emas di atas kertas gelap. Garisnya terisi menjadi foto, kartu naik pesawat keluar, lalu layar bergeser ke bandara. | **02 Bandara.** Terminal keberangkatan dengan papan jadwal. Kamera maju pelan ke arah jendela sebelum adegan berpindah ke landasan. |
+| ![Kantor](docs/screenshots/kantor.jpg) | ![Bandara](docs/screenshots/bandara.jpg) |
+| **01 Daftar.** Kantor pendaftaran, dengan daftar periksa yang tercentang satu per satu. Kartu naik pesawat lalu menyapu layar dan membawa foto bandara di belakangnya. | **02 Bandara.** Terminal keberangkatan dengan papan jadwal. Kamera maju pelan ke jendela sampai cahaya di luar memenuhi layar. |
 | ![Terbang](docs/screenshots/terbang.jpg) | ![Mendarat](docs/screenshots/mendarat.jpg) |
-| **03 Terbang.** Pesawat tiga dimensi lepas landas, menembus awan, dan menjelajah di atasnya. Panel di layar menampilkan ketinggian, kecepatan, sisa jarak, dan jam di Jakarta serta Jeddah. | **04 Mendarat.** Cahaya berubah dari pagi ke senja selama penerbangan. Pesawat turun ke landasan yang lampunya sudah menyala. |
-| ![Talbiyah](docs/screenshots/talbiyah.jpg) | ![Makkah](docs/screenshots/makkah.jpg) |
-| **05 Makkah.** Dari balik lengkung gerbang, Ka'bah mulai terlihat dan talbiyah muncul di layar. | **Sampai.** Kamera turun dari menara ke pelataran dan berhenti di Ka'bah, lalu halaman berlanjut ke paket. |
+| **03 Terbang.** Pesawat lepas landas, menembus awan, lalu terlihat sayapnya di atas awan dan saat senja. Panel di layar menampilkan ketinggian, kecepatan, sisa jarak, dan jam di Jakarta serta Jeddah. | **04 Mendarat.** Pesawat turun di depan matahari yang hampir tenggelam. Sesudahnya layar meredup: malam turun dalam perjalanan ke Makkah. |
+| ![Makkah malam](docs/screenshots/malam.jpg) | ![Talbiyah](docs/screenshots/talbiyah.jpg) |
+| **05 Makkah.** Masjidil Haram dari atas pada malam hari. | **Talbiyah.** Langit malam di dalam lengkung marmer, tempat talbiyah muncul. |
+| ![Lengkung](docs/screenshots/lengkung.jpg) | ![Sampai](docs/screenshots/makkah.jpg) |
+| **Ka'bah.** Kamera turun sampai Ka'bah berada tepat di tengah lengkung. | **Sampai.** Pandangan terbuka dari Ka'bah ke seluruh pelataran dan jemaah yang tawaf, lalu halaman berlanjut ke paket. |
 
 Cara kerjanya:
 
-- Tidak ada video. Empat adegan foto masing-masing memakai tiga berkas: foto, gambar garis, dan peta kedalaman. Shader menggambar garisnya lebih dulu, lalu mengisinya menjadi foto mengikuti posisi scroll.
-- Peta kedalaman membuat benda dekat bergerak lebih cepat daripada yang jauh saat kamera maju, jadi foto diam terasa punya ruang.
-- Penerbangan adalah adegan tiga dimensi (three.js). Badan, sayap, mesin, dan ekor pesawat dibentuk dari kode, tanpa berkas model. Awan, daratan, landasan, dan lampunya juga digambar dari kode.
-- Angka di layar bukan hiasan: jarak ke Ka'bah dihitung dari koordinat kantor, bandara, Jeddah, dan Makkah, dan berkurang seiring perjalanan.
-- Di layar tegak (HP), tiap adegan memakai titik fokus dan pembesaran sendiri supaya subjeknya tetap di tengah.
-- Gambar dimuat menjelang adegannya dan dilepas setelah lewat, supaya memori ponsel tidak penuh.
+- Tidak ada video dan tidak ada gambar buatan. Film ini sembilan foto asli; tiap foto punya potongan lebar untuk laptop dan potongan tegak untuk ponsel.
+- Geraknya sengaja sederhana seperti kamera di atas rel: geser dan maju pelan, lalu dua foto melebur. Foto tidak pernah ditekuk atau ditarik, jadi tidak ada bagian yang tampak meleleh.
+- Perpindahannya mengikuti cerita: kartu naik pesawat menyapu dari kantor ke bandara, cahaya jendela terminal membawa ke luar, layar memutih saat pesawat menembus awan, dan layar meredup saat malam turun.
+- Dari lengkung ke pelataran, Ka'bah muncul di titik dan ukuran yang sama pada kedua foto, baru kemudian kamera mundur. Sambungannya terasa seperti satu gerakan.
+- Angka di layar bukan hiasan: jarak ke Ka'bah dihitung dari koordinat kantor, bandara, Jeddah, dan Makkah. Panel penerbangan mengikuti fotonya, misalnya ketinggian jelajah di atas awan dan beberapa ratus kilometer tersisa saat melintasi miqat.
+- Semuanya digambar di satu kanvas WebGL tanpa pustaka tambahan. Foto dimuat menjelang adegannya dan dilepas setelah lewat, supaya memori ponsel tidak penuh.
 - Tanpa WebGL, adegan diganti gambar diam dan seluruh isi tetap terbaca. Pengaturan *reduce motion* dihormati, dan ada tautan "Lewati animasi" untuk pengguna keyboard.
+- `?adegan=0.5` menahan film di satu posisi (0 sampai 1), berguna untuk memeriksa atau memotret satu adegan.
 
 ## Fitur
 
@@ -67,7 +70,7 @@ Cara kerjanya:
 
 Tampilan HP:
 
-<img src="docs/screenshots/hp-kantor.jpg" width="200" alt="Adegan kantor di HP"> <img src="docs/screenshots/hp-terbang.jpg" width="200" alt="Adegan terbang di HP"> <img src="docs/screenshots/hp-makkah.jpg" width="200" alt="Adegan Makkah di HP"> <img src="docs/screenshots/hp-manasik.jpg" width="200" alt="Manasik di HP">
+<img src="docs/screenshots/hp-kantor.jpg" width="200" alt="Adegan kantor di HP"> <img src="docs/screenshots/hp-terbang.jpg" width="200" alt="Adegan terbang di HP"> <img src="docs/screenshots/hp-makkah.jpg" width="200" alt="Lengkung dan Ka'bah di HP"> <img src="docs/screenshots/hp-manasik.jpg" width="200" alt="Manasik di HP">
 
 ## Mode demo dan mode resmi
 
@@ -112,7 +115,7 @@ Buka `http://localhost:3000`. Beberapa parameter berguna untuk demo:
 - `?kode=KZ-2611#lacak` langsung membuka status pendaftaran tersebut. Kode contoh lain: `KZ-2702` dan `KZ-2540`.
 
 ```bash
-npm test          # 53 tes untuk mesin biaya, jadwal, pelacak, tanya jawab, adegan, dan konsistensi data
+npm test          # 57 tes untuk mesin biaya, jadwal, pelacak, tanya jawab, adegan, dan konsistensi data
 npm run typecheck
 npm run build
 ```
@@ -122,19 +125,19 @@ Tanya jawab berjalan tanpa konfigurasi. Untuk jawaban dari model bahasa, isi `GR
 ## Struktur
 
 ```
-src/scene/       mesin adegan scroll (three.js): foto, penerbangan, pesawat, dan lini waktu
+src/scene/       mesin film scroll: lini waktu (urutan foto, gerak kamera, leburan) dan penggambar WebGL
 src/components/  tampilan tiap bagian halaman
 src/data/        isi: perusahaan, paket, jadwal, pendaftaran contoh
 src/lib/         mesin: biaya, pelacak, format, tanya jawab
 src/app/         halaman, gaya, dan rute /api/chat
-public/media/    foto, gambar garis, dan peta kedalaman
-tools/           skrip pengolah foto sumber menjadi bahan adegan
+public/media/    foto untuk film (film/) dan untuk bagian halaman lainnya
+tools/           skrip pengolah foto sumber menjadi potongan film
 tests/           tes mesin dan konsistensi data
 ```
 
-Bahan adegan di `public/media/` dihasilkan `tools/build_assets.py` dari foto sumber: gambar garis dari deteksi segmen garis, peta kedalaman dari model kedalaman, dan papan nama kantor yang dipasang mengikuti perspektif dinding. Skrip itu hanya diperlukan kalau fotonya diganti.
+Foto di `public/media/` dihasilkan `tools/build_assets.py` dari foto sumber: potongan lebar dan tegak tiap adegan, papan nama kantor yang dipasang mengikuti perspektif dinding, dan gambar pratinjau tautan. Skrip itu hanya diperlukan kalau fotonya diganti.
 
-Dibangun dengan Next.js 16, React 19, TypeScript, three.js, dan CSS biasa.
+Dibangun dengan Next.js 16, React 19, TypeScript, WebGL, dan CSS biasa.
 
 ## Kredit
 
@@ -142,14 +145,21 @@ Foto dari [Unsplash](https://unsplash.com), dipakai sesuai lisensinya:
 
 - Kantor: Aalo Lens
 - Bandara: Paul Cuoco
-- Gerbang Masjidil Haram: Hushaan (@fromtinyisles)
-- Ka'bah dan pelataran: ekrem osmanoglu
+- Lepas landas: Artturi Jalli (layar lebar), Jorgen Hendriksen (ponsel)
+- Di atas awan: Solstice Hannan (layar lebar), Benoît Deschasaux (ponsel)
+- Senja dari jendela pesawat: undeadleigh (layar lebar), Nellie Adamyan (ponsel)
+- Mendarat: Etienne Jong (layar lebar), Vansh Singh (ponsel)
+- Masjidil Haram dari atas pada malam hari: Ben Latif
+- Lengkung dan Ka'bah: yzn
+- Ka'bah dan jemaah tawaf (penutup film dan "Makkah, malam"): Mseesquare Shahiq
 - Masjid Nabawi: Sulthan Auliya
 - Makkah senja: tasnim umar
-- Makkah malam: Mseesquare Shahiq
 - Serambi: Ali Kazal
+- Gerbang pada gambar pratinjau tautan: Hushaan (@fromtinyisles)
 
-Papan nama "Kafilah Zamrud" di foto kantor ditambahkan untuk proyek konsep ini; tempat aslinya bukan kantor travel. Font: Fraunces, DM Sans, DM Mono, dan Amiri (SIL Open Font License).
+Yang diubah dari foto aslinya: papan nama "Kafilah Zamrud" di foto kantor ditambahkan untuk proyek konsep ini (tempat aslinya bukan kantor travel); pada foto lepas landas versi layar lebar, nama maskapai dan nomor registrasi dihapus lalu fotonya dibalik kiri-kanan; potongan tegak foto penutup disambung warna gelap di bagian bawah sebagai tempat teks. Selebihnya hanya dipotong dan diperkecil.
+
+Font: Fraunces, DM Sans, DM Mono, dan Amiri (SIL Open Font License).
 
 ## Lisensi
 
