@@ -94,13 +94,20 @@ const flownKeys: Keys = [[flight[0], 0], [takeoff[0], 0.002], [takeoff[1], 0.012
 const altitudeKeys: Keys = [[flight[0], 0], [takeoff[0], 1500], [takeoff[1], 9000], [cruise[0], 38000], [cruise[1], 38000], [dusk[0], 34000], [dusk[1], 16000], [landing[0], 2400], [landing[1] - 0.012, 300], [flight[1], 0]];
 const speedKeys: Keys = [[flight[0], 250], [takeoff[0], 330], [takeoff[1], 520], [cruise[0], 890], [cruise[1], 890], [dusk[0], 870], [dusk[1], 640], [landing[0], 300], [landing[1] - 0.012, 260], [flight[1], 240]];
 
+// Angka yang sama untuk lapisan pesawat tiga dimensi: di sana pesawat masih melaju di landasan sampai
+// rodanya lepas (0,349), menembus awan (0,412), turun menembus awan lagi (0,621), dan menyentuh landasan (0,69).
+const flownAir: Keys = [[flight[0], 0], [0.349, 0.001], [0.412, 0.012], [0.447, 0.2], [0.497, 0.6], [0.548, 0.93], [0.596, 0.968], [0.621, 0.992], [0.69, 0.9995], [flight[1], 1]];
+const altitudeAir: Keys = [[0.349, 0], [0.385, 550], [0.412, 1500], [0.447, 38000], [0.548, 38000], [0.596, 30000], [0.621, 1200], [0.652, 200], [0.69, 0]];
+const speedAir: Keys = [[0.283, 20], [0.334, 270], [0.349, 300], [0.412, 480], [0.447, 890], [0.548, 890], [0.596, 760], [0.621, 420], [0.652, 290], [0.69, 260], [flight[1], 130], [0.748, 40]];
+
 /**
- * Angka panel penerbangan mengikuti fotonya: baru lepas landas, menjelajah di atas awan, turun saat
- * senja menjelang Jeddah, lalu mendarat. Sebagian besar jarak ditempuh saat foto berganti, seperti
+ * Angka panel penerbangan mengikuti gambarnya: baru lepas landas, menjelajah di atas awan, turun saat
+ * senja menjelang Jeddah, lalu mendarat. Sebagian besar jarak ditempuh saat adegan berganti, seperti
  * waktu yang dipercepat. `flown` adalah bagian jarak yang sudah ditempuh (0..1), ketinggian dalam kaki,
- * kecepatan dalam km/jam.
+ * kecepatan dalam km/jam. `animated` dipakai selama yang tampil lapisan pesawat tiga dimensi, bukan fotonya.
  */
-export function flightLog(p: number): { flown: number; altitude: number; speed: number } {
+export function flightLog(p: number, animated = false): { flown: number; altitude: number; speed: number } {
+  if (animated) return { flown: keyed(p, flownAir), altitude: keyed(p, altitudeAir), speed: keyed(p, speedAir) };
   return { flown: keyed(p, flownKeys), altitude: keyed(p, altitudeKeys), speed: keyed(p, speedKeys) };
 }
 
@@ -156,11 +163,16 @@ const still: ShotState = { focusX: 0.5, focusY: 0.5, zoom: 1, alpha: 1, white: 0
 /** Naik dari a ke puncak di m, lalu turun lagi sampai b. */
 const swell = (p: number, a: number, m: number, b: number) => (p < m ? smooth(span(p, a, m)) : 1 - smooth(span(p, m, b)));
 
+/** Empat foto penerbangan. Selama pesawat tiga dimensi tampil, foto ini tidak dipakai. */
+export const flightShots: readonly ShotKey[] = ["lepas", "awan", "senja", "darat"];
+
 /**
  * Menyusun gambar untuk satu posisi scroll. `view` adalah lebar dibagi tinggi layar,
- * `intro` berjalan 0..1 setelah foto pertama siap supaya pembuka terasa hidup.
+ * `intro` berjalan 0..1 setelah foto pertama siap supaya pembuka terasa hidup. `staged` benar selama
+ * adegan terbang digambar oleh lapisan pesawat tiga dimensi: foto penerbangan dilewati, supaya tidak
+ * ada dua pesawat yang berbeda saling membayang di awal dan akhir adegan.
  */
-export function compose(p: number, view: number, intro: number): Layer[] {
+export function compose(p: number, view: number, intro: number, staged = false): Layer[] {
   const tall = view < 0.8;
   const layers: Layer[] = [];
 
@@ -169,6 +181,7 @@ export function compose(p: number, view: number, intro: number): Layer[] {
     const [from, to] = shots[key];
     const last = index === order.length - 1;
     if (p < from || (last ? p > to : p >= to)) continue;
+    if (staged && flightShots.includes(key)) continue;
 
     const state: ShotState = { ...still };
     // Foto melebur masuk selama bertumpuk dengan foto sebelumnya. Bandara masuk lewat sapuan kartu.
@@ -225,6 +238,8 @@ export function compose(p: number, view: number, intro: number): Layer[] {
     layers.push(layer);
   }
 
+  // Foto paling bawah selalu utuh; yang melebur hanya foto di atasnya.
+  if (staged && layers[0]) layers[0].state.alpha = 1;
   return layers;
 }
 

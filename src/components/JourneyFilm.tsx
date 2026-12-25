@@ -4,6 +4,7 @@ import { useRef } from "react";
 import type { ReelSources } from "@/scene/reel";
 import { actAt, caption, clamp01, flight, flightLog, gate, lerp, shots, smooth, solo, span, wipe } from "@/scene/timeline";
 import { useJourney } from "@/scene/useJourney";
+import type { AirSources } from "@/scene/useJourney";
 import { distances } from "@/lib/geo";
 import type { Text } from "@/lib/types";
 import { useLang } from "./LangProvider";
@@ -25,6 +26,24 @@ const sources: ReelSources = {
   makkah: film("makkah", 2560 / 2995, 1440 / 2160),
   gerbang: film("gerbang", 2560 / 3482, 1440 / 2560),
   kabah: film("kabah", 2560 / 1920, 1051 / 2592),
+};
+
+/**
+ * Adegan terbang digambar langsung: pesawat tiga dimensi di atas foto langit asli. Foto langit punya
+ * potongan lebar dan potongan persegi untuk ponsel; foto padang dipakai sama untuk keduanya.
+ */
+const sky = (shape: "lebar" | "tegak") => ({
+  padang: "/media/film/langit-padang.webp",
+  lautan: `/media/film/langit-lautan-${shape}.webp`,
+  emas: `/media/film/langit-emas-${shape}.webp`,
+  magrib: `/media/film/langit-magrib-${shape}.webp`,
+});
+const air: AirSources = {
+  skin: "/media/film/pesawat-badan.webp",
+  atlas: "/media/film/pesawat-lembar.webp",
+  small: { skin: "/media/film/pesawat-badan-kecil.webp", atlas: "/media/film/pesawat-lembar-kecil.webp" },
+  occlusion: "/media/film/pesawat-oklusi.bin",
+  plates: { wide: sky("lebar"), tall: sky("tegak") },
 };
 
 const copy = {
@@ -79,7 +98,7 @@ const checks: Text[] = [
 ];
 
 /** Keterangan tampil selama fotonya utuh di layar; pitanya dihitung dari rentang foto di timeline. */
-type Note = { band: string; tag: Text; title: Text; body: Text; side?: "right" };
+type Note = { band: string; tag: Text; title: Text; body: Text; side?: "right"; /** Adegan terbang yang ditemani kartu ini. */ air?: string };
 const notes: Note[] = [
   {
     band: "0.048,0.066,0.121,0.138",
@@ -101,6 +120,7 @@ const notes: Note[] = [
   },
   {
     band: caption("lepas"),
+    air: "lepas",
     side: "right",
     tag: { id: "03 / Terbang", en: "03 / Flight" },
     title: { id: "Lepas landas menuju Tanah Suci.", en: "Wheels up for the Holy Land." },
@@ -108,6 +128,7 @@ const notes: Note[] = [
   },
   {
     band: caption("awan"),
+    air: "awan",
     side: "right",
     tag: { id: "03 / Terbang", en: "03 / Flight" },
     title: { id: "Pembimbing ikut satu pesawat.", en: "Your guide flies with you." },
@@ -118,6 +139,7 @@ const notes: Note[] = [
   },
   {
     band: caption("senja"),
+    air: "senja",
     tag: { id: "Miqat", en: "Miqat" },
     title: { id: "Melintasi miqat Yalamlam.", en: "Crossing the miqat at Yalamlam." },
     body: {
@@ -127,6 +149,7 @@ const notes: Note[] = [
   },
   {
     band: caption("darat"),
+    air: "darat",
     tag: { id: "04 / Mendarat", en: "04 / Landing" },
     title: { id: "Mendarat di Jeddah saat senja.", en: "Touching down in Jeddah at dusk." },
     body: {
@@ -160,6 +183,7 @@ export function JourneyFilm() {
   const { t, lang } = useLang();
   const wrap = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const plane = useRef<HTMLCanvasElement>(null);
   const route = useRef<SVGPathElement>(null);
   const langRef = useRef(lang);
   langRef.current = lang;
@@ -169,7 +193,8 @@ export function JourneyFilm() {
     root: wrap,
     canvas,
     sources,
-    frame: ({ p, width }) => {
+    air: { canvas: plane, sources: air },
+    frame: ({ p, width, air: animated }) => {
       const root = wrap.current;
       if (!root) return;
       const speak = langRef.current;
@@ -180,7 +205,7 @@ export function JourneyFilm() {
         const node = root.querySelector<HTMLElement>(`[data-hud="${name}"]`);
         if (node) node.textContent = value;
       };
-      const { flown, altitude, speed } = flightLog(p);
+      const { flown, altitude, speed } = flightLog(p, animated);
 
       // Rel perjalanan: babak aktif dan jarak ke Ka'bah.
       const act = actAt(p);
@@ -254,6 +279,7 @@ export function JourneyFilm() {
     <section className="film" ref={wrap} id="beranda" aria-label={`${t(copy.titleA)} ${t(copy.titleB)}`}>
       <div className={`film-stage${ready ? " is-ready" : ""}${failed ? " is-flat" : ""}`}>
         <canvas ref={canvas} className="film-canvas" aria-hidden="true" />
+        <canvas ref={plane} className="film-air" aria-hidden="true" />
         <div className="film-shade" aria-hidden="true" />
 
         <div className="film-safe">
@@ -280,7 +306,7 @@ export function JourneyFilm() {
           </div>
 
           {notes.map((note) => (
-            <div className={`film-note${note.side ? " is-right" : ""}`} key={note.band} data-band={note.band}>
+            <div className={`film-note${note.side ? " is-right" : ""}`} key={note.band} data-band={note.band} data-air={note.air}>
               <p className="mono">{t(note.tag)}</p>
               <h2>{t(note.title)}</h2>
               <p>{t(note.body)}</p>
@@ -318,7 +344,7 @@ export function JourneyFilm() {
             </div>
           </div>
 
-          <div className="film-flight" data-band={hud} aria-hidden="true">
+          <div className="film-flight" data-band={hud} data-air="panel" aria-hidden="true">
             <svg className="flight-route" viewBox="0 0 320 96">
               <path className="route-base" d="M286 74 Q 160 -18 34 32" />
               <path className="route-trail" data-hud="trail" d="M286 74 Q 160 -18 34 32" pathLength={1} ref={route} />

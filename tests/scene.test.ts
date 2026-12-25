@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actAt, band, caption, compose, flight, flightAt, flightLog, gate, keyed, order, shots, solo, visible, wanted, wipe } from "../src/scene/timeline.ts";
+import { actAt, band, caption, compose, flight, flightAt, flightLog, flightShots, gate, keyed, order, shots, solo, visible, wanted, wipe } from "../src/scene/timeline.ts";
 
 const steps = Array.from({ length: 401 }, (_, index) => index / 400);
 const views = [1.6, 1.9, 0.46];
@@ -155,4 +155,22 @@ test("teks muncul dan hilang dengan halus, foto dilepas saat sudah jauh", () => 
     assert.ok(keep.length <= 4, `p=${p}`);
     for (const key of visible(p)) assert.ok(keep.includes(key), `p=${p} ${key}`);
   }
+});
+
+test("selama pesawat tiga dimensi tampil, foto penerbangan tidak ikut digambar", () => {
+  for (const view of views) {
+    for (const p of steps) {
+      const layers = compose(p, view, 1, true);
+      const keys = layers.map((layer) => layer.key);
+      assert.ok(keys.every((key) => !flightShots.includes(key)), `p=${p}`);
+      assert.deepEqual(keys, visible(p).filter((key) => !flightShots.includes(key)), `p=${p}`);
+      if (layers[0]) assert.equal(layers[0].state.alpha, 1, `p=${p} foto dasar utuh`);
+    }
+  }
+  // Di awal adegan yang terlihat di bawah pesawat hanya bandara, di akhirnya hanya Makkah.
+  assert.deepEqual(compose(0.29, 1.6, 1, true).map((layer) => layer.key), ["bandara"]);
+  assert.deepEqual(compose(0.735, 1.6, 1, true).map((layer) => layer.key), ["makkah"]);
+  assert.deepEqual(compose(0.5, 1.6, 1, true), []);
+  // Tanpa lapisan itu, susunannya tidak berubah.
+  assert.deepEqual(compose(0.29, 1.6, 1).map((layer) => layer.key), ["bandara", "lepas"]);
 });
