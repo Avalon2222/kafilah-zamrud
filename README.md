@@ -174,4 +174,4 @@ Font: Fraunces, DM Sans, DM Mono, dan Amiri (SIL Open Font License).
 
 ## Lisensi
 
-[MIT](LICENSE)
+Hak cipta dilindungi, bukan open source. Lihat [LICENSE](LICENSE).
